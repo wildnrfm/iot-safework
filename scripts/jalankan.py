@@ -6,7 +6,7 @@ Pakai (dari folder utama proyek):
     python scripts\\jalankan.py --dry-run      hanya cetak perintah, tidak menjalankan
     python scripts\\jalankan.py --camera 1 --serial COM5    paksa kamera dan port
 
-Peluncur hanya memakai opsi yang ada di README: --weights, --camera, --camera-backend, --serial, --roi, --debug.
+Peluncur memakai opsi CLI standar: --weights, --camera, --camera-backend, --width, --height, --serial, --roi, --debug.
 """
 import argparse
 import os
@@ -51,7 +51,7 @@ def deteksi_port():
     return list(list_ports.comports())
 
 
-def deteksi_kamera(maks=4):
+def deteksi_kamera(maks=4, width=1920, height=1080):
     os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")  # indeks kamera yang tidak ada tidak perlu memenuhi layar dengan log
     try:
         import cv2
@@ -64,8 +64,8 @@ def deteksi_kamera(maks=4):
         if not cap.isOpened():
             cap.release()
             continue
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         ok, frame = cap.read()
         if ok and frame is not None:
             h, w = frame.shape[:2]
@@ -74,8 +74,10 @@ def deteksi_kamera(maks=4):
     return hasil
 
 
-def susun_perintah(weights, roi, kamera, port, debug):
+def susun_perintah(weights, roi, kamera, port, debug, width=None, height=None):
     cmd = [sys.executable, "-m", "safework", "--weights", str(weights), "--camera", str(kamera), "--roi", roi]
+    if width and height:
+        cmd += ["--width", str(width), "--height", str(height)]
     if os.name == "nt":
         cmd += ["--camera-backend", "dshow"]
     if port:
@@ -90,6 +92,8 @@ def main(argv=None):
     ap.add_argument("--weights", default=str(Path("runs") / "ppe-v2-ft1" / "weights" / "best.pt"))
     ap.add_argument("--roi", default="0.25,0,0.75,1")
     ap.add_argument("--camera", type=int, help="paksa nomor kamera (lewati deteksi)")
+    ap.add_argument("--width", type=int, help="lebar frame kamera (mis. 1920 atau 2560)")
+    ap.add_argument("--height", type=int, help="tinggi frame kamera (mis. 1080 atau 1440)")
     ap.add_argument("--serial", help="paksa port ESP32, mis. COM5 (lewati deteksi)")
     ap.add_argument("--tanpa-indikator", action="store_true", help="jalan tanpa ESP32")
     ap.add_argument("--debug", action="store_true")
@@ -103,13 +107,18 @@ def main(argv=None):
         print(f"Bobot model tidak ditemukan: {weights}")
         return 2
 
+    req_w = args.width or 1920
+    req_h = args.height or 1080
     kamera = args.camera
+    width, height = args.width, args.height
     if kamera is None:
-        hasil = deteksi_kamera()
+        hasil = deteksi_kamera(width=req_w, height=req_h)
         kamera = pilih_kamera(hasil)
         if kamera is None:
             print("Tidak ada kamera yang terbaca. Cek kabel dan hub, lalu coba lagi atau pakai --camera N.")
             return 2
+        if not (width and height):
+            _, width, height = next(h for h in hasil if h[0] == kamera)
         print("Kamera terdeteksi:", ", ".join(f"{i} ({w}x{h})" for i, w, h in hasil), f"-> dipakai {kamera}")
 
     port = None
@@ -126,7 +135,7 @@ def main(argv=None):
         env["SAFEWORK_ADMIN_TOKEN"] = secrets.token_urlsafe(8)
         print("Token admin untuk sesi ini (dipakai di dashboard):", env["SAFEWORK_ADMIN_TOKEN"])
 
-    cmd = susun_perintah(weights, args.roi, kamera, port, args.debug)
+    cmd = susun_perintah(weights, args.roi, kamera, port, args.debug, width=width, height=height)
     print("Perintah:", " ".join(cmd))
     if args.dry_run:
         return 0

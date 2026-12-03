@@ -10,7 +10,7 @@ from typing import Optional
 @dataclass
 class Settings:
     fake: bool = False
-    weights: str = "yolo11n.pt"            # ganti dengan best.pt hasil latihan
+    weights: str = "runs/ppe-v2-ft1/weights/best.pt"   # model APD bawaan; bisa diganti lewat --weights
     camera_index: int = 0
     camera_width: int = 1280
     camera_height: int = 720
@@ -46,6 +46,8 @@ class Settings:
         p.add_argument("--weights", default=d.weights, help="berkas bobot YOLO (.pt)")
         p.add_argument("--camera", type=int, default=d.camera_index, help="indeks kamera")
         p.add_argument("--camera-backend", default=d.camera_backend, choices=["auto", "dshow", "msmf", "v4l2"])
+        p.add_argument("--width", type=int, default=d.camera_width, help="lebar frame kamera (default 1280)")
+        p.add_argument("--height", type=int, default=d.camera_height, help="tinggi frame kamera (default 720)")
         p.add_argument("--serial", default=d.serial_port, help="port ESP32, mis. COM5 atau /dev/ttyUSB0")
         p.add_argument("--data-dir", default=d.data_dir)
         p.add_argument("--host", default=d.host)
@@ -76,6 +78,7 @@ class Settings:
             data_dir = "data_sim"   # simulasi punya riwayat sendiri, supaya data nyata tidak tercampur
         return cls(
             fake=a.fake, weights=a.weights, camera_index=a.camera, camera_backend=a.camera_backend,
+            camera_width=a.width, camera_height=a.height,
             serial_port=a.serial, data_dir=data_dir, host=a.host, port=a.port, target_fps=a.fps,
             access_log=a.access_log, conf_person=a.conf_person, conf_pos=a.conf_pos, conf_neg=a.conf_neg,
             roi=roi, debug=a.debug, roi_crop=not a.no_roi_crop,

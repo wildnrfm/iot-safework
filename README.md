@@ -55,8 +55,10 @@ python -m safework --weights runs\ppe-v2-yolo11n\weights\best.pt --debug
 Opsi yang berguna:
 
 ```text
+--weights PATH             bobot model (bawaan: runs/ppe-v2-ft1/weights/best.pt)
 --camera 1                 pilih kamera lain
 --camera-backend dshow     paksa DirectShow di Windows
+--width 1920 --height 1080 atur resolusi kamera (default 1280x720)
 --serial COM5              hubungkan ESP32
 --roi "0.25,0,0.75,1"      batasi area pemeriksaan
 --no-roi-crop              gunakan ROI sebagai filter, bukan pemotongan model

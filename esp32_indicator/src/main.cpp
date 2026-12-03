@@ -1,7 +1,7 @@
 /*
   SAFEWORK AI - Firmware indikator (ESP32 DevKit)
 
-  Tiga LED (hijau, kuning, merah) dan buzzer aktif lewat transistor NPN.
+  Tiga LED (merah, kuning, hijau) dan modul buzzer aktif 3-kaki (active-LOW).
   Dikendalikan laptop lewat USB Serial, 115200 baud, satu perintah per baris:
 
       GREEN | YELLOW | RED | OFF | FAULT | TEST | PING
@@ -14,21 +14,20 @@
   menghasilkan tampilan yang sama (kuning berkedip).
 
   Pengkabelan (ESP32 DevKit V1):
-    GPIO25 -> resistor 220-330 ohm -> anoda LED hijau,  katoda ke GND
+    GPIO25 -> resistor 220-330 ohm -> anoda LED merah,  katoda ke GND
     GPIO26 -> resistor 220-330 ohm -> anoda LED kuning, katoda ke GND
-    GPIO27 -> resistor 220-330 ohm -> anoda LED merah,  katoda ke GND
-    GPIO33 -> resistor 1 kohm -> basis transistor NPN (mis. 2N2222, BC547, atau S8050)
-              emitor ke GND, kolektor ke kaki (-) buzzer, kaki (+) buzzer ke VIN (5V dari USB)
+    GPIO27 -> resistor 220-330 ohm -> anoda LED hijau,  katoda ke GND
+    GPIO14 -> pin S modul buzzer active-LOW (VCC ke 3V3, GND ke GND)
 */
 
 #include <Arduino.h>
 #include <ctype.h>
 #include <string.h>
 
-constexpr uint8_t PIN_GREEN = 25;
+constexpr uint8_t PIN_RED = 25;
 constexpr uint8_t PIN_YELLOW = 26;
-constexpr uint8_t PIN_RED = 27;
-constexpr uint8_t PIN_BUZZER = 33;
+constexpr uint8_t PIN_GREEN = 27;
+constexpr uint8_t PIN_BUZZER = 14;
 
 constexpr unsigned long LINK_TIMEOUT_MS = 5000;  // tanpa perintah selama ini => mode aman
 constexpr unsigned long BLINK_MS = 500;          // kedip kuning pada mode aman
@@ -59,7 +58,7 @@ void setLeds(bool green, bool yellow, bool red) {
 }
 
 void setBuzzer(bool on) {
-  digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
+  digitalWrite(PIN_BUZZER, on ? LOW : HIGH);  // modul active-LOW
   buzzerOn = on;
   buzzerChangedMs = millis();
 }

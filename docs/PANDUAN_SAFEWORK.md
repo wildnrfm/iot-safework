@@ -45,14 +45,23 @@ Dua pengaman: kamera yang terputus lebih dari 3 detik menjadi `FAULT`, dan ESP32
 
 Model dilatih sekali di Colab (hasilnya `best.pt`). Itu bukan bagian yang berjalan di pos.
 
-Status desain: paket satu kabel (webcam eksternal dan ESP32 lewat hub di dalam kotak) sudah diputuskan. Yang masih menunggu pengujian dengan perangkat asli: pin firmware, pengenalan `mask` dan `no_mask` oleh `labels.py`, hasil uji alat peraga, dan peluncur `jalankan.py`.
+Status saat ini:
+- Sudah selesai & lolos: perakitan ESP32 (LED merah `GPIO25`, kuning `GPIO26`, hijau `GPIO27`, modul buzzer active-LOW `GPIO14`), firmware `esp32_indicator/`, pemetaan 13 kelas model `runs/ppe-v2-ft1/weights/best.pt` di `labels.py`, peluncur `jalankan.py`, serta dashboard web (live stream, ringkasan, riwayat, dan tombol **Atur** profil).
+- Langkah aktif sekarang: lanjut langsung ke **Bagian 8 (Menyalakan aplikasi)** + **Bagian 2 (Uji alat peraga)** dengan perangkat asli, lalu **Bagian 9 (Mengemas jadi satu paket)**.
 
-## 1. Urutan kerja
+## 1. Urutan kerja (mulai dari langkah yang belum dicentang)
 
-1. Sekarang: uji model v2 dengan alat peraga di webcam laptop (bagian 2) dan pesan semua komponen, termasuk webcam, tripod, hub, dan kotak (bagian 3). Keduanya tidak saling menunggu.
-2. Paket komponen datang: rakit di breadboard (bagian 5), uji rakitan (6), lalu unggah firmware proyek (7).
-3. Kemas semuanya jadi satu paket dengan satu kabel ke laptop (bagian 9), lalu nyalakan dengan satu perintah (bagian 8).
-4. Kirim ke chat: tabel hasil uji alat peraga, isi `firmware/esp32_indicator/`, dan `safework/labels.py`, supaya panduan dan README bisa disesuaikan.
+1. `[x]` Merakit di breadboard (Bagian 5), uji rakitan (Bagian 6), dan unggah firmware `esp32_indicator/` (Bagian 7).
+2. `[ ]` **KERJAKAN SEKARANG — Uji menyalakan aplikasi + alat peraga (Bagian 8 & Bagian 2):**
+   - Tutup Serial Monitor VS Code / PlatformIO agar port `COM6` tidak terkunci.
+   - Jalankan di PowerShell:
+     ```powershell
+     .\.venv\Scripts\python.exe -m safework --serial COM6 --width 1920 --height 1080 --roi "0.25,0,0.75,1" --debug
+     ```
+     *(Untuk kamera 2K penuh boleh coba `--width 2560 --height 1440`, pastikan FPS di dashboard minimal 5.)*
+   - Buka `http://127.0.0.1:8000` (tekan `Ctrl+Shift+R`), klik **Uji**, lalu isi tabel uji alat peraga di **Bagian 2**.
+3. `[ ]` Kemas semua komponen jadi satu paket dengan satu kabel ke laptop (**Bagian 9**), lalu uji pakai `python scripts\jalankan.py` (**Bagian 8**).
+4. `[ ]` Catat hasil tabel **Bagian 2** ke README bila ada ambang kepercayaan (`--conf-pos` / `--conf-neg`) yang perlu disesuaikan.
 
 ## 2. Uji alat peraga (kerjakan sekarang)
 
@@ -61,9 +70,9 @@ Tujuan: memastikan warna di `--debug` benar sebelum ESP32 dipasang. Uji ini tida
 Persiapan:
 
 - Satu orang di depan webcam, jarak 1,5 sampai 2 m, seluruh badan terlihat, cahaya dari depan, latar polos.
-- Untuk mengganti profil di dashboard, atur token dulu: `$env:SAFEWORK_ADMIN_TOKEN = "token-rahasia"`
-- Jalankan: `python -m safework --weights runs\ppe-v2-ft1\weights\best.pt --debug --roi "0.25,0,0.75,1"`
-- Buka `http://127.0.0.1:8000`, pilih profil, lalu tunggu 3 detik di tiap pose sebelum mencatat.
+- (Opsional) Bila ingin mengunci perubahan profil dengan token admin: `$env:SAFEWORK_ADMIN_TOKEN = "token-rahasia"`
+- Jalankan: `.\.venv\Scripts\python.exe -m safework --serial COM6 --width 1920 --height 1080 --debug --roi "0.25,0,0.75,1"` *(hilangkan `--serial COM6` bila menguji tanpa ESP32)*.
+- Buka `http://127.0.0.1:8000` (tekan `Ctrl+Shift+R`), pilih profil (atau klik **Atur** untuk ubah aturan APD), lalu tunggu 3 detik di tiap pose sebelum mencatat.
 - Arti warna: hijau = lengkap, kuning = belum pasti, merah = belum lengkap. Merah butuh beberapa detik karena voting beberapa frame.
 - Tiap baris dicoba 10 kali (berdiri, keluar frame, masuk lagi). Isi kolom Hasil dengan hitungan, misalnya `8H 1K 1M`.
 
@@ -177,43 +186,37 @@ Pilih salah satu:
 - A. Ikuti pin di sketch. Buka file `.ino` di `firmware/esp32_indicator/`, cari konstanta pin di bagian atas (`#define` atau `const int`), lalu rakit ke pin itu.
 - B. Rakit di pin rekomendasi di bawah, lalu ubah konstanta pin di sketch supaya sama.
 
-| Fungsi | Pin rekomendasi |
+| Fungsi | Pin rakitan aktual |
 | --- | --- |
-| LED hijau | GPIO 25 |
+| LED merah | GPIO 25 |
 | LED kuning | GPIO 26 |
-| LED merah | GPIO 27 |
-| Buzzer (lewat transistor) | GPIO 14 |
+| LED hijau | GPIO 27 |
+| Buzzer (modul 3-kaki active-LOW) | GPIO 14 (`S` ke GPIO 14, `+` ke `3V3`, `-` ke `GND`) |
 
 Hindari GPIO 0, 2, 5, 12, dan 15 (pin boot, bisa mengganggu proses menyala), GPIO 1 dan 3 (dipakai USB serial ke aplikasi), GPIO 6 sampai 11 (terhubung ke flash), dan GPIO 34 sampai 39 (hanya input).
 
 ### Skema
 
 ```
-GPIO 25 --[220 ohm]--(LED hijau)--+
+GPIO 25 --[220 ohm]--(LED merah)--+
 GPIO 26 --[220 ohm]--(LED kuning)-+--> GND
-GPIO 27 --[220 ohm]--(LED merah)--+
+GPIO 27 --[220 ohm]--(LED hijau)--+
         kaki panjang LED menghadap resistor
 
-5V (VIN) ---------------------+
-                              |
-                        [BUZZER aktif 5V]   plus (+) ke atas, minus (-) ke bawah
-                              |
-                              C
-GPIO 14 --[1 kohm]-- B  [TRANSISTOR NPN]
-                              E
-                              |
-                             GND
+Modul Buzzer 3-kaki (active-LOW):
+  S  <-- GPIO 14
+  +  <-- 3V3 ESP32
+  -  <-- GND
 ```
+*(Bila memakai buzzer aktif 2-kaki biasa tanpa modul, gunakan transistor NPN BC547/S8050 + resistor 1 kΩ pada basis + dioda flyback ke `5V (VIN)` dengan logika `HIGH = bunyi`.)*
 
 ### Langkah merakit (USB belum dicolok)
 
 1. Pasang ESP32 melintang di celah tengah breadboard, colokan USB menghadap tepi.
-2. Hubungkan satu pin GND ESP32 ke rel biru (minus) breadboard, dan pin 5V (berlabel VIN) ke rel merah (plus).
+2. Hubungkan satu pin GND ESP32 ke rel biru (minus) breadboard.
 3. LED: urutannya GPIO, resistor 220 Ω, LED, lalu rel GND. Kaki panjang LED (anoda) menghadap resistor, kaki pendek (sisi datar) ke GND.
-4. Buzzer: kaki plus ke rel 5 V. Kaki minus ke kaki kolektor transistor.
-5. Transistor: emitor ke rel GND. Basis ke pin GPIO buzzer lewat resistor 1 kΩ. Untuk BC547 dengan sisi datar menghadap kamu dan kaki ke bawah, urutan kiri ke kanan adalah kolektor, basis, emitor. Untuk S8050 urutannya emitor, basis, kolektor. Selalu cek lembar data tipe yang kamu beli.
-6. Dioda (opsional): sejajar dengan buzzer, pita (katoda) ke rel 5 V dan ujung lainnya ke kolektor.
-7. Periksa ulang: polaritas LED, urutan kaki transistor, dan tidak ada kabel yang menyambung 5 V langsung ke GND. Baru colok USB.
+4. Modul buzzer 3-kaki: hubungkan `S` ke GPIO 14, `+` ke pin `3V3`, dan `-` ke rel GND.
+5. Periksa ulang polaritas LED dan tidak ada kabel yang menyambung `3V3`/`5V` langsung ke `GND`. Baru colok USB.
 
 ## 6. Uji rakitan
 
@@ -226,10 +229,10 @@ Uji ini memastikan LED dan buzzer benar sebelum memakai firmware proyek.
 
 ```cpp
 // Uji rakitan SAFEWORK AI (tanpa aplikasi). Sesuaikan pin dengan rakitanmu.
-const int PIN_HIJAU  = 25;
+const int PIN_MERAH  = 25;
 const int PIN_KUNING = 26;
-const int PIN_MERAH  = 27;
-const int PIN_BUZZER = 14;   // lewat transistor NPN: HIGH = bunyi
+const int PIN_HIJAU  = 27;
+const int PIN_BUZZER = 14;   // modul buzzer 3-kaki active-LOW: LOW = bunyi
 
 const int LED_PIN[] = {PIN_HIJAU, PIN_KUNING, PIN_MERAH};
 const char* LED_NAMA[] = {"hijau", "kuning", "merah"};
@@ -241,7 +244,7 @@ void setup() {
     digitalWrite(LED_PIN[i], LOW);
   }
   pinMode(PIN_BUZZER, OUTPUT);
-  digitalWrite(PIN_BUZZER, LOW);
+  digitalWrite(PIN_BUZZER, HIGH);  // active-LOW: diam saat startup
   Serial.println("Uji rakitan dimulai");
 }
 
@@ -255,9 +258,9 @@ void loop() {
   }
   Serial.println("Buzzer berbunyi 3 kali");
   for (int i = 0; i < 3; i++) {
-    digitalWrite(PIN_BUZZER, HIGH);
-    delay(200);
     digitalWrite(PIN_BUZZER, LOW);
+    delay(200);
+    digitalWrite(PIN_BUZZER, HIGH);
     delay(200);
   }
   delay(1500);
@@ -266,7 +269,7 @@ void loop() {
 
 ## 7. Unggah firmware proyek
 
-Buka sketch di `firmware/esp32_indicator/`, pastikan pinnya sama dengan rakitan, lalu Upload dengan langkah yang sama seperti bagian 6. Tutup Serial Monitor sebelum menjalankan aplikasi, karena satu port COM hanya bisa dipakai satu program.
+Buka project PlatformIO di `esp32_indicator/` (atau sketch Arduino di `firmware/esp32_indicator/`), pastikan pinnya sama dengan rakitan, lalu Upload. Tutup Serial Monitor sebelum menjalankan aplikasi, karena satu port COM hanya bisa dipakai satu program.
 
 ## 8. Menyalakan aplikasi
 
@@ -282,19 +285,19 @@ Simpan `jalankan.py` sebagai `scripts/jalankan.py`. Peluncur ini mendeteksi ESP3
 6. Berdiri 1,5 sampai 2 m dari kamera dengan seluruh badan terlihat. Lampu dan buzzer di paket mengikuti hasil di dashboard.
 7. Di dashboard, jalankan uji indikator dan pastikan hijau, kuning, merah, buzzer, dan kondisi `FAULT` sesuai yang diharapkan.
 
-Opsi peluncur: `--dry-run` (hanya cetak perintah), `--camera N` dan `--serial COMx` (paksa pilihan), `--tanpa-indikator` (tanpa ESP32), `--debug`, dan `--weights lokasi\best.pt`.
+Opsi peluncur: `--dry-run` (hanya cetak perintah), `--camera N` dan `--serial COMx` (paksa pilihan), `--width` dan `--height` (atur resolusi, mis. `1920` `1080` atau `2560` `1440`), `--tanpa-indikator` (tanpa ESP32), `--debug`, dan `--weights lokasi\best.pt`.
 
-Cara deteksi: ESP32 dikenali dari chip USB-serialnya (CP210x, CH340 atau CH9102, FTDI); bila ada beberapa, dipilih nomor COM tertinggi. Kamera yang dipilih adalah yang resolusinya terbesar, dan bila sama, yang nomornya lebih tinggi. Bila salah pilih, paksa dengan `--camera N`. Peluncur ini baru diuji dengan data tiruan, belum dengan perangkat asli.
+Cara deteksi: ESP32 dikenali dari chip USB-serialnya (CP210x, CH340 atau CH9102, FTDI); bila ada beberapa, dipilih nomor COM tertinggi. Kamera yang dipilih adalah yang resolusinya terbesar, dan bila sama, yang nomornya lebih tinggi. Bila salah pilih, paksa dengan `--camera N`. Peluncur ini baru diuji dengan unit test, belum dengan paket satu-kabel fisik lengkap.
 
 ### Cara manual (cadangan)
 
-1. Cari nomor port ESP32 di Device Manager > Ports (COM & LPT), misalnya `COM5`. Kamera bawaan biasanya nomor `0`; webcam eksternal bisa `0` atau `1`.
+1. Cari nomor port ESP32 di Device Manager > Ports (COM & LPT), misalnya `COM6`. Kamera bawaan biasanya nomor `0`; webcam eksternal bisa `0` atau `1`.
 2. Buka PowerShell di folder proyek, lalu aktifkan environment: `.\.venv\Scripts\Activate.ps1`
-3. Atur token untuk sesi ini: `$env:SAFEWORK_ADMIN_TOKEN = "token-rahasia"`
-4. Jalankan, sesuaikan nomor kamera dan port:
+3. (Opsional) Atur token admin untuk sesi ini: `$env:SAFEWORK_ADMIN_TOKEN = "token-rahasia"`
+4. Jalankan, sesuaikan nomor kamera, resolusi, dan port (bobot bawaan sudah `runs\ppe-v2-ft1\weights\best.pt`):
 
 ```
-python -m safework --weights runs\ppe-v2-ft1\weights\best.pt --camera 0 --serial COM5 --roi "0.25,0,0.75,1" --debug
+python -m safework --camera 0 --serial COM6 --width 1920 --height 1080 --roi "0.25,0,0.75,1" --debug
 ```
 
 ### Mematikan
@@ -329,18 +332,21 @@ Tips: selalu pakai port hub yang sama dan beri label, serta hindari menutup luba
 | LED tidak menyala | Polaritas LED terbalik, pin berbeda dari sketch, atau resistor tidak tersambung |
 | Buzzer berbunyi terus atau tidak berbunyi | Kaki transistor tertukar, buzzer pasif (butuh sinyal nada), atau modul low level trigger yang logikanya terbalik |
 | ESP32 tidak mau menyala saat rangkaian terpasang | Ada beban di pin boot (0, 2, 5, 12, 15) |
+| Kamera terlihat nge-zoom / terpotong | Kamera 1080p/2K dipaksa 720p oleh driver; tambahkan `--width 1920 --height 1080` (atau `--width 2560 --height 1440`) |
 | Kamera tidak terbuka atau gambar hitam | Coba `--camera 1`, tambahkan `--camera-backend dshow`, dan tutup aplikasi lain yang memakai kamera (Zoom, Teams, Camera) |
 | Status `FAULT` | Kamera terputus lebih dari 3 detik. Cek kabel dan hub, lalu colok ulang |
-| Lampu dan buzzer tidak berubah | Pastikan `--serial COMx` benar dan Serial Monitor Arduino IDE sudah ditutup |
-| Tidak bisa ganti profil atau uji indikator | Token belum diatur sebelum menjalankan aplikasi |
-| FPS rendah | Turunkan `--fps 10` dan tutup aplikasi lain |
+| Lampu dan buzzer tidak berubah | Pastikan `--serial COMx` benar dan Serial Monitor PlatformIO / Arduino IDE sudah ditutup |
+| `PermissionError` / `Access is denied` di COM | Port COM masih dipakai Serial Monitor PlatformIO; tutup monitor terlebih dahulu |
+| Tidak bisa ganti profil atau uji indikator | Token admin (`SAFEWORK_ADMIN_TOKEN`) berbeda atau belum dimasukkan saat diminta browser |
+| FPS rendah | Turunkan resolusi ke `--width 1920 --height 1080` atau `--fps 10` dan tutup aplikasi lain |
 | Peluncur memilih kamera yang salah | Jalankan dengan `--camera 0` atau `--camera 1` |
 | Peluncur tidak menemukan ESP32 | Cek kabel, hub, dan driver; atau pakai `--serial COMx` dari Device Manager |
 | Port COM berubah setelah ganti port hub | Peluncur mendeteksinya lagi otomatis. Untuk cara manual, cek nomor port yang baru |
 
-## 11. Yang belum ada
+## 11. Yang belum selesai (checklist akhir)
 
-- README final dengan hasil `ppe-v2-ft1`. Teksnya menunggu hasil bagian 2.
-- Panduan rakit yang pasti cocok dengan pin firmware. Menunggu isi `firmware/esp32_indicator/`.
-- Melatih ulang model (hanya bila perlu, misalnya setelah menambah foto lokal): pakai `docs/notebooks/train_ppe_v2_colab.ipynb` dan ubah `RUN_TAG` untuk latihan baru.
-- Peluncur `scripts/jalankan.py` dan seluruh paket satu kabel belum diuji dengan perangkat asli. Kirim hasilnya ke chat bila ada yang tidak sesuai.
+- Uji alat peraga langsung di depan kamera (isi tabel **Bagian 2**) untuk memastikan akurasi `ppe-v2-ft1` dan menentukan apakah `--conf-pos` / `--conf-neg` perlu disetel.
+- Pengemasan permanen ke dalam kotak proyek (**Bagian 9**) agar tidak bergantung pada breadboard/jumper longgar.
+- Uji end-to-end paket satu kabel memakai `python scripts\jalankan.py` setelah dimasukkan ke dalam kotak.
+- Catat hasil akhir Bagian 2 ke `README.md`.
+- Melatih ulang model (hanya bila hasil Bagian 2 masih kurang, misalnya setelah menambah foto lokal): pakai `docs/notebooks/train_ppe_v2_colab.ipynb` dan ubah `RUN_TAG` untuk latihan baru.
