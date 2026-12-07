@@ -90,28 +90,28 @@ Selalu jalankan dari root proyek (`c:\Users\wildnrfm\Downloads\safework\safework
 ### Cara A: Perintah Langsung (Untuk Kalibrasi & Testing)
 
 ```powershell
-.\.venv\Scripts\python.exe -m safework --camera 0 --camera-backend dshow --serial COM6 --width 1920 --height 1080 --roi "0.25,0,0.75,1" --debug
+.\.venv\Scripts\python.exe -m safework --camera 0 --serial COM6 --width 1280 --height 720 --roi "0.25,0,0.75,1" --debug
 ```
 
 - *(Opsional)* Untuk mengunci perubahan profil dan tombol `Uji` di web, set token admin dulu:
   `$env:SAFEWORK_ADMIN_TOKEN = "token-rahasia"`
 - *(Opsional)* Hapus `--serial COM6` jika ingin menguji kamera/AI saja tanpa ESP32.
 - Jika kamera yang terbuka keliru ke kamera bawaan laptop, ubah `--camera 0` ke `--camera 1`.
-- Jika ingin FPS lebih cepat, turunkan resolusi ke `--width 1280 --height 720` (atau coba `--width 2560 --height 1440` untuk kamera 2K penuh).
+- `--width 1280 --height 720` memberi gambar paling tajam per piksel sekaligus FPS lebih tinggi pada kamera `HD video`; bila ingin mencoba `1080p` atau `2K` penuh ganti ke `--width 1920 --height 1080` atau `--width 2560 --height 1440` (gunakan backend bawaan `auto`/`msmf`, jangan `--camera-backend dshow` jika layar `720p` menjadi hitam).
 
 ### Cara B: Peluncur Otomatis (Untuk Paket Siap Pakai)
 
 Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam beresolusi terbesar, mencari port COM ESP32, dan membuat token admin acak untuk sesi berjalan (dicetak di terminal sebagai `Token admin untuk sesi ini`):
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\jalankan.py --width 1920 --height 1080 --debug
+.\.venv\Scripts\python.exe scripts\jalankan.py --width 1280 --height 720 --debug
 ```
 
 - Untuk testing/demo lokal **langsung tanpa diminta token admin** saat ubah profil atau klik **Uji**, tambahkan `--tanpa-token`:
   ```powershell
-  .\.venv\Scripts\python.exe scripts\jalankan.py --width 1920 --height 1080 --tanpa-token --debug
+  .\.venv\Scripts\python.exe scripts\jalankan.py --width 1280 --height 720 --tanpa-token --debug
   ```
-- Opsi lain: `--dry-run`, `--camera N`, `--serial COMx`, `--width`, `--height`, `--tanpa-indikator`, `--weights path\best.pt` *(hapus `--debug` saat dipakai demo/operasi normal)*.
+- Opsi lain: `--dry-run`, `--camera N`, `--camera-backend auto|msmf|dshow`, `--serial COMx`, `--width`, `--height`, `--tanpa-indikator`, `--weights path\best.pt` *(hapus `--debug` saat dipakai demo/operasi normal)*.
 
 ### Buka Dashboard, Mode Simulasi & Mematikan
 - **Buka dashboard**: akses **`http://127.0.0.1:8000`** di browser lalu tekan **`Ctrl + Shift + R`**.
@@ -227,7 +227,7 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 2. Tempel USB hub dan ESP32 di dalam kotak (double tape / velcro). Kencangkan jumper atau pindahkan ke perfboard/terminal sekrup agar kabel tidak lepas saat dipindah.
 3. Colok ESP32 dan webcam ke hub (tandai port hub yang sama), gulung sisa kabel webcam, dan pasang *cable tie* penahan tarikan di dalam kotak pada kabel keluar ke laptop.
 4. Letakkan kotak setinggi dada menghadap area berdiri pekerja (`1,5–2 m`), lampu mengarah ke pekerja.
-5. **Uji satu kabel**: cabut semua kabel dari laptop, colok **satu kabel** dari kotak paket ke laptop, lalu jalankan `.\.venv\Scripts\python.exe scripts\jalankan.py --width 1920 --height 1080` *(tambah `--debug` bila masih ingin melihat kotak)* dan pastikan kamera serta indikator langsung aktif.
+5. **Uji satu kabel**: cabut semua kabel dari laptop, colok **satu kabel** dari kotak paket ke laptop, lalu jalankan `.\.venv\Scripts\python.exe scripts\jalankan.py --width 1280 --height 720` *(tambah `--debug` bila masih ingin melihat kotak)* dan pastikan kamera serta indikator langsung aktif.
 
 ---
 
@@ -241,8 +241,9 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 | LED tidak menyala atau warna tertukar | Polaritas LED terbalik atau pin salah | Cek kaki panjang (anoda) ke resistor 220 Ω -> `GPIO 25` (M), `26` (K), `27` (H) |
 | Buzzer bunyi terus saat diam | Logika active-LOW belum dipakai | Pastikan [esp32_indicator/src/main.cpp](../esp32_indicator/src/main.cpp) memakai `on ? LOW : HIGH` pada `setBuzzer` |
 | Status `FAULT` atau LED kuning terus berkedip | Kamera terputus > 3 detik, atau heartbeat serial terhenti > 5 detik | Cek kabel kamera/hub di Device Manager; jika aplikasi mati, jalankan ulang `safework` |
-| Kamera terlihat nge-zoom / terpotong | Driver memaksa resolusi 720p | Tambahkan `--width 1920 --height 1080` (atau `--width 2560 --height 1440`) |
-| Kamera hitam atau salah pilih kamera | Indeks kamera tertukar ke kamera laptop atau dipakai aplikasi lain | Ubah `--camera 0` ke `--camera 1`, pakai `--camera-backend dshow`, tutup Zoom/Camera |
+| Kamera terlihat nge-zoom / terpotong | Resolusi memicu crop di driver | Gunakan `--width 1280 --height 720` atau `--width 1920 --height 1080` |
+| Kamera kabur / buram | Lensa tertutup plastik pelindung, kotor, cincin fokus manual belum diputar, atau 2K mengalami *upscale* digital | Lepas plastik bening lensa, lap kaca, putar cincin fokus di sekitar lensa bila ada sambil lihat dashboard, tambah lampu depan, dan pakai `--width 1280 --height 720` |
+| Kamera hitam atau salah pilih kamera | Konflik backend `dshow`, indeks tertukar, atau dipakai aplikasi lain | Gunakan backend bawaan `auto`/`msmf` (hindari `--camera-backend dshow`), ubah `--camera 0` ke `--camera 1`, tutup Zoom/Camera |
 | FPS rendah (`< 5.0`) | Resolusi 2K/1080p berat di CPU | Turunkan ke `--width 1280 --height 720` atau `--fps 10`, dan tutup aplikasi lain |
 | APD terpasang lengkap tapi terus **Kuning** | Confidence model `< 0.50` | Cek angka pada kotak `--debug`; jika stabil di `0.35–0.49`, jalankan dengan `--conf-pos 0.35` |
 | APD dilepas tapi **Kuning** terus (tidak **Merah**) | Recall `no_*` rendah atau ambang terlalu tinggi | Cek kotak tipis `no_*` abu-abu di `--debug`; jika muncul di `0.25–0.34`, tambah `--conf-neg 0.25` |

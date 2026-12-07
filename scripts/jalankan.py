@@ -65,7 +65,7 @@ def deteksi_kamera(maks=4, width=1920, height=1080, backend=None):
         "msmf": getattr(cv2, "CAP_MSMF", cv2.CAP_ANY),
         "v4l2": getattr(cv2, "CAP_V4L2", cv2.CAP_ANY),
     }
-    api = apis.get(backend, getattr(cv2, "CAP_DSHOW", cv2.CAP_ANY) if os.name == "nt" else cv2.CAP_ANY)
+    api = apis.get(backend, cv2.CAP_ANY)
     hasil = []
     for i in range(maks):
         cap = cv2.VideoCapture(i, api)
@@ -76,14 +76,14 @@ def deteksi_kamera(maks=4, width=1920, height=1080, backend=None):
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         ok, frame = False, None
-        for _ in range(2):
+        for _ in range(3):
             ok, frame = cap.read()
         if ok and frame is not None:
             h, w = frame.shape[:2]
             hasil.append((i, w, h))
         cap.release()
     if hasil:
-        time.sleep(0.4)   # beri waktu driver USB/DirectShow melepas kamera sebelum proses safework membukanya lagi
+        time.sleep(0.4)   # beri waktu driver USB melepas kamera sebelum proses safework membukanya lagi
     return hasil
 
 
@@ -91,9 +91,8 @@ def susun_perintah(weights, roi, kamera, port, debug, width=None, height=None, b
     cmd = [sys.executable, "-m", "safework", "--weights", str(weights), "--camera", str(kamera), "--roi", roi]
     if width and height:
         cmd += ["--width", str(width), "--height", str(height)]
-    chosen_backend = backend or ("dshow" if os.name == "nt" else None)
-    if chosen_backend:
-        cmd += ["--camera-backend", chosen_backend]
+    if backend:
+        cmd += ["--camera-backend", backend]
     if port:
         cmd += ["--serial", port]
     if debug:
@@ -123,8 +122,8 @@ def main(argv=None):
         print(f"Bobot model tidak ditemukan: {weights}")
         return 2
 
-    req_w = args.width or 1920
-    req_h = args.height or 1080
+    req_w = max(args.width or 0, 1920)
+    req_h = max(args.height or 0, 1080)
     kamera = args.camera
     width, height = args.width, args.height
     if kamera is None:
