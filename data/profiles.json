@@ -4,7 +4,7 @@
     {
       "id": "penyemprot-pestisida",
       "name": "Penyemprot Pestisida",
-      "description": "Contoh konfigurasi. Sesuaikan dengan label produk dan penilaian risiko.",
+      "description": "Contoh konfigurasi. Sesuaikan dengan label produk dan penilaian risiko. Catatan: deteksi mask bukan respirator kimia.",
       "rules": [
         {
           "item": "mask",

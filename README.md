@@ -5,11 +5,10 @@ Hasil aplikasi adalah pengingat bagi pekerja, bukan pengganti penilaian risiko, 
 
 ## Status
 
-- 64 unit test lulus.
+- 65 unit test lulus.
 - Mode simulasi `--fake` lulus untuk dashboard, stream MJPEG, profil, dan riwayat SQLite.
-- YOLO11n diukur ±107 ms per frame pada CPU laptop, sekitar 9,3 FPS.
-- Model baseline `ppe-v1` dilatih pada Colab T4.
-- Webcam sungguhan, ESP32, pyserial, dan alat peraga belum divalidasi sebagai satu unit.
+- Model aktif bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`).
+- IoT ESP32 (`scripts/test_iot.py`) dan webcam eksternal sudah berjalan bersama aplikasi; uji alat peraga di lokasi sedang berlanjut (lihat [docs/PANDUAN_TESTING.md](docs/PANDUAN_TESTING.md)).
 
 ## Persyaratan
 
@@ -43,13 +42,13 @@ Buka `http://127.0.0.1:8000`, lalu hentikan aplikasi dengan `Ctrl+C`.
 ## Jalankan Mode Nyata
 
 ```powershell
-python -m safework --weights runs\ppe-v1\weights\best.pt --camera 0 --debug
+python -m safework --camera 0 --serial COM6 --width 1920 --height 1080 --debug
 ```
 
-Gunakan model v2 hasil notebook setelah latihan selesai:
+Atau pakai peluncur otomatis (mendeteksi kamera dan ESP32, sekaligus membuat token admin sesi):
 
 ```powershell
-python -m safework --weights runs\ppe-v2-yolo11n\weights\best.pt --debug
+python scripts\jalankan.py --debug
 ```
 
 Opsi yang berguna:
@@ -96,10 +95,13 @@ safework/
   profiles.py            profil APD
 
 static/                  dashboard web
-firmware/                firmware ESP32
-scripts/                 utilitas benchmark dan pengambilan foto
+esp32_indicator/         firmware utama ESP32 (PlatformIO, src/main.cpp)
+firmware/                skrip uji rakitan (hardware_test/hardware_test.ino)
+scripts/                 peluncur, uji IoT (test_iot.py), benchmark, ambil foto
 tests/                   unit test
 docs/
+  PANDUAN_SAFEWORK.md    panduan rakit, operasional, dan pengemasan
+  PANDUAN_TESTING.md     checklist pengujian IoT, kamera, dan alat peraga
   TRAIN.md               prosedur pelatihan baseline
   notebooks/             train_ppe_v1_colab.ipynb, train_ppe_v2_colab.ipynb
   local-dataset.example.yaml
@@ -114,44 +116,30 @@ Arsip eksperimen yang sudah dipilih untuk dibagikan ada di `runs/ppe-v2-ft1/` da
 ## Testing
 
 ```powershell
-python -m unittest
+python -m unittest discover -s tests -t . -v
 ruff check --select E4,E7,E9,F safework scripts tests
 ```
 
 ## Pelatihan Model
 
-Model baseline tersedia di `runs/ppe-v1/weights/best.pt`; notebook v2 memakai bobot ini sebagai titik awal.
-Notebook gabungan model v2 berada di [docs/notebooks/train_ppe_v2_colab.ipynb](docs/notebooks/train_ppe_v2_colab.ipynb).
+Model yang dipakai aplikasi secara bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n, fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`). Notebook: [docs/notebooks/train_ppe_v2_colab.ipynb](docs/notebooks/train_ppe_v2_colab.ipynb).
 
-Arsip eksperimen v2:
+| | Baseline v1 | v2 ft1 |
+| --- | --- | --- |
+| mAP50 Construction-PPE (200 gambar validasi) | 0,770 | 0,767 |
+| AP50 `mask` dan `no_mask` (holdout PPEs) | tidak ada | 0,92 dan 0,93 |
+| Kecepatan di laptop (CPU) | 107 ms (~9,3 FPS) | ~2,8–2,9 FPS saat uji live 1080p (ukur inferensi murni via `benchmark_fps.py`) |
 
-- `runs/ppe-v2-yolo11n/weights/best.pt`: model yang dilatih dari YOLO11n.
-- `runs/ppe-v2-ft1/weights/best.pt`: model fine-tune dari baseline v1.
-- `ppe-v2-yolo11n.pt` dan `ppe-v2-ft1.pt` adalah salinan ekspor `best.pt` untuk diunduh.
+Catatan: holdout PPEs kecil (33 contoh `mask`, 87 `no_mask` gabungan `val_ppes` + `test_ppes`) dan berasal dari kumpulan yang sama dengan data latih, jadi angka `mask` kemungkinan optimistis. Hasil di kamera dan jarak pos ditentukan oleh uji alat peraga ([docs/PANDUAN_TESTING.md](docs/PANDUAN_TESTING.md)). Eksperimen `ppe-v2-yolo11n` (data latih tanpa label masker) diarsipkan dan tidak dipakai.
 
-Evaluasi awal model `ppe-v2-yolo11n` mendapatkan mAP50 0,763 pada Construction-PPE (baseline 0,770)
-dan 0,357 pada PPEs test.
-Namun, data latih tidak memiliki label `mask` maupun `no_mask`, sehingga AP50 kedua kelas tersebut 0.
-Hasil tersebut hanya berlaku untuk eksperimen `ppe-v2-yolo11n`, bukan `ppe-v2-ft1`.
-Jangan gunakan model v2 untuk pemeriksaan operasional sebelum mengevaluasi hasil terbaru pada data uji
-independen dan alat peraga di lokasi.
-
-Notebook v2 menggabungkan Construction-PPE dan PPEs Dataset menjadi 14 kelas. Sebelum memakai hasil latihan
-berikutnya, pastikan ringkasan notebook menunjukkan contoh `mask` dan `no_mask` pada data latih.
-Gunakan bobot v2 secara eksplisit dengan:
-
-```text
-runs/ppe-v2-yolo11n/weights/best.pt
-```
-
-Setelah pelatihan, validasi terlebih dahulu:
+Validasi dan ukur kecepatan di perangkat target:
 
 ```powershell
-python scripts\benchmark_fps.py --weights runs\ppe-v2-yolo11n\weights\best.pt
-python -m safework --weights runs\ppe-v2-yolo11n\weights\best.pt --debug --roi "0.25,0,0.75,1"
+python scripts\benchmark_fps.py --weights runs\ppe-v2-ft1\weights\best.pt
+python -m safework --debug --roi "0.25,0,0.75,1"
 ```
 
-Nama model baru `mask` dan `no_mask` harus cocok dengan `ALIASES` di `safework/labels.py`.
+Nama model baru `mask` dan `no_mask` cocok dengan `ALIASES` di `safework/labels.py`.
 
 ## Sumber Data dan Lisensi
 

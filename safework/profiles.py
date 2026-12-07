@@ -20,7 +20,7 @@ def default_profiles() -> list[Profile]:
         Profile(
             id="penyemprot-pestisida",
             name="Penyemprot Pestisida",
-            description="Contoh konfigurasi. Sesuaikan dengan label produk dan penilaian risiko.",
+            description="Contoh konfigurasi. Sesuaikan dengan label produk dan penilaian risiko. Catatan: deteksi mask bukan respirator kimia.",
             rules=[PpeRule("mask", required), PpeRule("gloves", required),
                    PpeRule("goggles", required), PpeRule("boots", required)],
         ),

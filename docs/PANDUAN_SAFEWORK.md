@@ -177,14 +177,14 @@ Kamera dan ESP32 tidak bisa disatukan jadi satu perangkat tanpa mengubah desain.
 
 ## 5. Merakit
 
-Panduan ini mengikuti desain indikator di README: tiga lampu (hijau, kuning, merah) dan satu buzzer. Buka dulu sketch di `firmware/esp32_indicator/` dan cocokkan. Kalau yang dipakai berbeda (misalnya LED RGB atau relay), jangan merakit dulu dan kirim sketch-nya ke chat.
+Panduan ini mengikuti desain indikator di README: tiga lampu (merah, kuning, hijau) dan satu buzzer. Buka dulu kode di `esp32_indicator/src/main.cpp` dan cocokkan. Kalau yang dipakai berbeda (misalnya LED RGB atau relay), jangan merakit dulu dan sesuaikan kodenya.
 
 ### Pin yang dipakai
 
 Pilih salah satu:
 
-- A. Ikuti pin di sketch. Buka file `.ino` di `firmware/esp32_indicator/`, cari konstanta pin di bagian atas (`#define` atau `const int`), lalu rakit ke pin itu.
-- B. Rakit di pin rekomendasi di bawah, lalu ubah konstanta pin di sketch supaya sama.
+- A. Ikuti pin di kode. Buka `esp32_indicator/src/main.cpp`, cek konstanta `PIN_*` di bagian atas, lalu rakit ke pin itu.
+- B. Rakit di pin aktual di bawah, pastikan konstanta pin di kode sama.
 
 | Fungsi | Pin rakitan aktual |
 | --- | --- |
@@ -269,7 +269,7 @@ void loop() {
 
 ## 7. Unggah firmware proyek
 
-Buka project PlatformIO di `esp32_indicator/` (atau sketch Arduino di `firmware/esp32_indicator/`), pastikan pinnya sama dengan rakitan, lalu Upload. Tutup Serial Monitor sebelum menjalankan aplikasi, karena satu port COM hanya bisa dipakai satu program.
+Buka project PlatformIO di `esp32_indicator/` (sumber utama: `esp32_indicator/src/main.cpp`), pastikan pinnya sama dengan rakitan, lalu Upload. Tutup Serial Monitor sebelum menjalankan aplikasi, karena satu port COM hanya bisa dipakai satu program.
 
 ## 8. Menyalakan aplikasi
 
