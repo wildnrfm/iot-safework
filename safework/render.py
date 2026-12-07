@@ -36,7 +36,8 @@ def draw_overlay(frame, detections: list[Detection], headline: str, snap: Snapsh
     if roi_px is not None:
         rx1, ry1, rx2, ry2 = roi_px
         cv2.rectangle(frame, (rx1, ry1), (rx2, ry2), (200, 200, 60), 1)
-        cv2.putText(frame, "area pemeriksaan", (rx1 + 6, ry2 - 8), font, 0.5, (200, 200, 60), 1, cv2.LINE_AA)
+        label_y = ry2 - 28 if (debug and ry2 > frame.shape[0] - 28) else ry2 - 8
+        cv2.putText(frame, "area pemeriksaan", (rx1 + 6, max(16, label_y)), font, 0.5, (200, 200, 60), 1, cv2.LINE_AA)
     for name, (zx1, zy1, zx2, zy2) in zones:
         cv2.rectangle(frame, (zx1, zy1), (zx2, zy2), AMBER, 1)
         cv2.putText(frame, f"zona {name}", (zx1 + 3, zy1 + 14), font, 0.45, AMBER, 1, cv2.LINE_AA)
