@@ -70,14 +70,20 @@ class PipelineTests(unittest.TestCase):
         with TestClient(app) as client:
             self.assertEqual(client.get("/").status_code, 200)
             self.assertEqual(client.get("/api/state").status_code, 200)
+            self.assertEqual(client.get("/api/summary").status_code, 200)
             self.assertEqual(client.get("/api/history.csv").status_code, 200)
             self.assertEqual(client.post("/api/profiles/active", json={"id": "pekerja-proyek-desa"}).status_code, 401)
+            self.assertEqual(client.post("/api/indicator/test").status_code, 401)
             allowed = client.post(
                 "/api/profiles/active",
                 json={"id": "pekerja-proyek-desa"},
                 headers={"X-Admin-Token": "rahasia"},
             )
             self.assertEqual(allowed.status_code, 200)
+            before_test = client.get("/api/state").json()["indicator"]["test_seq"]
+            test_ok = client.post("/api/indicator/test", headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(test_ok.status_code, 200)
+            self.assertEqual(client.get("/api/state").json()["indicator"]["test_seq"], before_test + 1)
 
     def test_simulasi_menghasilkan_riwayat_lampu_dan_video(self):
         tmp, svc, virtual = build(SyntheticSource(320, 180),

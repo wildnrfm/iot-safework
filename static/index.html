@@ -116,6 +116,7 @@ select:focus { border-color: var(--yellow); }
 .sb-item { display: flex; align-items: center; gap: .4rem; }
 .sb-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
 .sb-dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.sb-dot.err { background: var(--red); box-shadow: 0 0 6px var(--red); }
 
 /* ─── RIGHT PANEL ─── */
 .right-col {
@@ -147,8 +148,8 @@ select:focus { border-color: var(--yellow); }
 #lamps[data-lamp="GREEN"]  .bulb.g { opacity:1; box-shadow: 0 0 16px 4px rgba(0,230,118,.5); border-color: rgba(0,230,118,.4); }
 #lamps[data-lamp="YELLOW"] .bulb.y { opacity:1; box-shadow: 0 0 16px 4px rgba(255,170,0,.5); border-color: rgba(255,170,0,.4); }
 #lamps[data-lamp="RED"]    .bulb.r { opacity:1; box-shadow: 0 0 16px 4px rgba(255,61,61,.5);  border-color: rgba(255,61,61,.4); }
-#lamps[data-lamp="FAULT"]  .bulb.y { opacity:1; box-shadow: 0 0 16px 4px rgba(255,170,0,.5); animation: blink 1s steps(2,start) infinite; }
-@keyframes blink { to { opacity:.12; box-shadow:none; } }
+#lamps[data-lamp="FAULT"]  .bulb.y { opacity:1; box-shadow: 0 0 16px 4px rgba(255,170,0,.5); border-color: rgba(255,170,0,.4); animation: blink 1s linear infinite; }
+@keyframes blink { 0%,49.9% { opacity:1; box-shadow: 0 0 16px 4px rgba(255,170,0,.5); } 50%,100% { opacity:.12; box-shadow:none; } }
 @media (prefers-reduced-motion:reduce) { #lamps[data-lamp="FAULT"] .bulb.y { animation:none; } }
 
 .status-text { flex: 1; min-width: 0; }
@@ -377,7 +378,11 @@ const ITEM_MARK = {
   tidak_dapat_dipastikan: ['?','Tidak terlihat'],
 };
 const LAMP_LABEL = { OFF:'mati', GREEN:'hijau', YELLOW:'kuning', RED:'merah', FAULT:'fault' };
-const app = { sound:false, ctx:null, lastBeep:null, lastTest:null, testUntil:0, profileSig:'', profilesData:null };
+const app = {
+  sound:false, ctx:null, lastBeep:null, lastTest:null,
+  serverLamp:'OFF', testLamp:null, testTimers:[], pollTimer:null, polling:false, repoll:false,
+  profileSig:'', profilesData:null
+};
 
 const toneOf = s => {
   if (s.phase === 'gangguan') return 'bad';
@@ -385,24 +390,20 @@ const toneOf = s => {
   if (s.phase === 'memeriksa') return 'checking';
   return 'idle';
 };
-const lampOf = s => {
-  const rem = app.testUntil - Date.now();
-  if (rem > 0) return ['RED','YELLOW','GREEN'][Math.min(Math.floor(rem/500),2)];
-  return (s.indicator && s.indicator.lamp) || 'OFF';
-};
 
-function beep(n) {
+function beep(n, onSec = 0.20, gapSec = 0.15) {
   if (!app.ctx) return;
-  const ctx = app.ctx, t0 = ctx.currentTime;
+  const ctx = app.ctx, t0 = ctx.currentTime, step = onSec + gapSec;
   for (let i = 0; i < n; i++) {
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.frequency.value = 880;
     osc.connect(g); g.connect(ctx.destination);
-    const s = t0 + i*.35;
-    g.gain.setValueAtTime(.0001,s);
-    g.gain.exponentialRampToValueAtTime(.25,s+.02);
-    g.gain.exponentialRampToValueAtTime(.0001,s+.2);
-    osc.start(s); osc.stop(s+.22);
+    const s = t0 + i * step, end = s + onSec;
+    g.gain.setValueAtTime(.0001, s);
+    g.gain.exponentialRampToValueAtTime(.25, s + .015);
+    g.gain.setValueAtTime(.25, Math.max(s + .02, end - .02));
+    g.gain.exponentialRampToValueAtTime(.0001, end);
+    osc.start(s); osc.stop(end + .01);
   }
 }
 
@@ -411,9 +412,32 @@ function setLamp(lamp) {
   $('#lamps').setAttribute('aria-label', 'Lampu ' + (LAMP_LABEL[lamp]||lamp));
 }
 
-function dot(id, on) {
+function clearTestAnim() {
+  app.testTimers.forEach(clearTimeout);
+  app.testTimers = [];
+  app.testLamp = null;
+}
+
+// Urutan dan durasi disamakan dengan runTest() pada firmware ESP32:
+// GREEN 400ms -> YELLOW 400ms -> RED 650ms (dengan bip 250ms saat RED menyala).
+function runTestAnim() {
+  clearTestAnim();
+  const step = (lamp, afterMs, cb) => app.testTimers.push(setTimeout(() => {
+    app.testLamp = lamp;
+    setLamp(lamp || app.serverLamp);
+    if (cb) cb();
+  }, afterMs));
+  app.testLamp = 'GREEN';
+  setLamp('GREEN');
+  step('YELLOW', 400);
+  step('RED', 800, () => { if (app.sound) beep(1, 0.25, 0); });
+  step(null, 1450);
+}
+
+function dot(id, state) {
   const el = $('#'+id); if (!el) return;
-  el.classList.toggle('on', on);
+  el.classList.toggle('on', state === 'on');
+  el.classList.toggle('err', state === 'err');
 }
 
 function render(s) {
@@ -430,14 +454,13 @@ function render(s) {
   }).join('');
 
   const ind = s.indicator||{};
-  if (app.lastBeep!==null && ind.beep_seq!==app.lastBeep && app.sound) beep(3);
+  app.serverLamp = ind.lamp || 'OFF';
+  if (app.lastBeep!==null && ind.beep_seq!==app.lastBeep && app.sound) beep(3, 0.20, 0.15);
   app.lastBeep = ind.beep_seq;
-  if (app.lastTest!==null && ind.test_seq!==app.lastTest) {
-    app.testUntil = Date.now()+1500;
-    if (app.sound) beep(1);
-  }
+  const startTest = app.lastTest!==null && ind.test_seq!==app.lastTest;
   app.lastTest = ind.test_seq;
-  setLamp(lampOf(s));
+  if (startTest) runTestAnim();
+  else setLamp(app.testLamp || app.serverLamp);
 
   const ser = ind.serial;
   const sim = s.mode==='simulasi';
@@ -445,18 +468,24 @@ function render(s) {
   $('#chip-cam').textContent  = s.camera_ok ? 'CAM OK' : 'CAM ERR';
   $('#chip-esp').textContent  = ser ? 'ESP32 '+(ser.connected?ser.port:'DISC') : 'NO ESP32';
   $('#chip-fps').textContent  = (s.fps||0).toFixed(1)+' fps';
-  dot('sb-mode', !sim);
-  dot('sb-cam',  s.camera_ok);
-  dot('sb-esp',  ser?.connected);
+  dot('sb-mode', sim ? '' : 'on');
+  dot('sb-cam',  s.camera_ok ? 'on' : 'err');
+  dot('sb-esp',  ser ? (ser.connected ? 'on' : 'err') : '');
 }
 
 function renderOffline() {
+  clearTestAnim();
+  app.serverLamp = 'OFF';
   $('#panel').dataset.tone = 'bad';
   $('#headline').textContent = 'Server offline';
   $('#detail').textContent   = 'Jalankan: python -m safework';
   $('#items').innerHTML = '';
   setLamp('OFF');
-  ['sb-mode','sb-cam','sb-esp'].forEach(id => dot(id,false));
+  $('#chip-mode').textContent = 'OFFLINE';
+  $('#chip-cam').textContent  = 'CAM --';
+  $('#chip-esp').textContent  = 'ESP32 --';
+  $('#chip-fps').textContent  = '0.0 fps';
+  ['sb-mode','sb-cam','sb-esp'].forEach(id => dot(id, 'err'));
 }
 
 function renderHistory(rows) {
@@ -548,12 +577,26 @@ async function loadHistory() {
 }
 
 async function poll() {
+  if (app.polling) {
+    app.repoll = true;
+    return;
+  }
+  app.polling = true;
+  clearTimeout(app.pollTimer);
   try {
     const r = await fetch('/api/state',{cache:'no-store'});
     if (!r.ok) throw 0;
     render(await r.json());
   } catch { renderOffline(); }
-  finally { setTimeout(poll, 400); }
+  finally {
+    app.polling = false;
+    if (app.repoll) {
+      app.repoll = false;
+      poll();
+    } else {
+      app.pollTimer = setTimeout(poll, 200);
+    }
+  }
 }
 
 function init() {
@@ -561,6 +604,7 @@ function init() {
     const r = await adminFetch('/api/profiles/active',{method:'POST',body:JSON.stringify({id:e.target.value})});
     if (!r.ok) app.profileSig='';
     loadProfiles().catch(()=>{});
+    poll();
   });
   $('#edit-profile').addEventListener('click', openProfileModal);
   $('#close-modal').addEventListener('click', closeProfileModal);
@@ -596,8 +640,10 @@ function init() {
     await loadProfiles();
     closeProfileModal();
   });
-  $('#test').addEventListener('click', () =>
-    adminFetch('/api/indicator/test',{method:'POST'}).catch(()=>{}));
+  $('#test').addEventListener('click', async () => {
+    const r = await adminFetch('/api/indicator/test',{method:'POST'}).catch(()=>null);
+    if (r && r.ok) poll();
+  });
   $('#sound').addEventListener('click', () => {
     app.sound = !app.sound;
     if (app.sound && !app.ctx) app.ctx = new (window.AudioContext||window.webkitAudioContext)();
