@@ -8,7 +8,7 @@ Hasil aplikasi adalah pengingat bagi pekerja, bukan pengganti penilaian risiko, 
 - 65 unit test lulus.
 - Mode simulasi `--fake` lulus untuk dashboard, stream MJPEG, profil, dan riwayat SQLite.
 - Model aktif bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`).
-- IoT ESP32 (`scripts/test_iot.py`) dan webcam eksternal sudah berjalan bersama aplikasi; uji alat peraga di lokasi sedang berlanjut (lihat [docs/PANDUAN_TESTING.md](docs/PANDUAN_TESTING.md)).
+- IoT ESP32 (`scripts/test_iot.py`) dan webcam eksternal sudah berjalan bersama aplikasi; uji alat peraga di lokasi sedang berlanjut (lihat [docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)).
 
 ## Persyaratan
 
@@ -100,9 +100,7 @@ firmware/                skrip uji rakitan (hardware_test/hardware_test.ino)
 scripts/                 peluncur, uji IoT (test_iot.py), benchmark, ambil foto
 tests/                   unit test
 docs/
-  PANDUAN_SAFEWORK.md    panduan rakit, operasional, dan pengemasan
-  PANDUAN_TESTING.md     checklist pengujian IoT, kamera, dan alat peraga
-  TRAIN.md               prosedur pelatihan baseline
+  PANDUAN_SAFEWORK.md    panduan lengkap rakit, uji, pengemasan, dan latih ulang model
   notebooks/             train_ppe_v1_colab.ipynb, train_ppe_v2_colab.ipynb
   local-dataset.example.yaml
 data/                    profil dan riwayat lokal (tidak masuk Git)
@@ -130,7 +128,7 @@ Model yang dipakai aplikasi secara bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YO
 | AP50 `mask` dan `no_mask` (holdout PPEs) | tidak ada | 0,92 dan 0,93 |
 | Kecepatan di laptop (CPU) | 107 ms (~9,3 FPS) | ~2,8–2,9 FPS saat uji live 1080p (ukur inferensi murni via `benchmark_fps.py`) |
 
-Catatan: holdout PPEs kecil (33 contoh `mask`, 87 `no_mask` gabungan `val_ppes` + `test_ppes`) dan berasal dari kumpulan yang sama dengan data latih, jadi angka `mask` kemungkinan optimistis. Hasil di kamera dan jarak pos ditentukan oleh uji alat peraga ([docs/PANDUAN_TESTING.md](docs/PANDUAN_TESTING.md)). Eksperimen `ppe-v2-yolo11n` (data latih tanpa label masker) diarsipkan dan tidak dipakai.
+Catatan: holdout PPEs kecil (33 contoh `mask`, 87 `no_mask` gabungan `val_ppes` + `test_ppes`) dan berasal dari kumpulan yang sama dengan data latih, jadi angka `mask` kemungkinan optimistis. Hasil di kamera dan jarak pos ditentukan oleh uji alat peraga ([docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)). Eksperimen `ppe-v2-yolo11n` (data latih tanpa label masker) diarsipkan dan tidak dipakai.
 
 Validasi dan ukur kecepatan di perangkat target:
 
