@@ -14,9 +14,10 @@
   --black:  #0c0c0c;
   --dark:   #111111;
   --panel:  #161616;
-  --border: #2a2a2a;
-  --text:   #f0f0f0;
-  --dim:    #555;
+  --border: #2c2c2c;
+  --text:   #f3f4f6;
+  --dim:    #9ca3af;
+  --muted:  #6b7280;
   --yellow: #f5c400;
   --green:  #00e676;
   --red:    #ff3d3d;
@@ -44,7 +45,7 @@ nav {
 }
 .brand-line { width: 3px; height: 1.1rem; background: var(--yellow); }
 
-.nav-right { display: flex; align-items: center; gap: .5rem; }
+.nav-right { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 select {
   font: inherit; font-size: .82rem;
   background: #1e1e1e; color: var(--text);
@@ -53,14 +54,25 @@ select {
 }
 select:focus { border-color: var(--yellow); }
 .nav-label { font-size: .75rem; color: var(--dim); margin-right: .1rem; }
+.nav-icons {
+  display: inline-flex; align-items: center; gap: .25rem;
+  padding: .2rem .4rem; border-radius: 4px;
+  background: #171717; border: 1px solid var(--border);
+}
+.nav-ico {
+  width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--yellow); border-radius: 3px;
+}
+.nav-ico svg { width: 15px; height: 15px; }
+@media (max-width: 980px) { .nav-icons { display: none; } }
 
 .btn {
   font-family: inherit; font-size: .78rem; font-weight: 500;
   padding: .35rem .85rem; border-radius: 4px; cursor: pointer;
-  border: 1px solid var(--border); background: #1e1e1e; color: var(--dim);
+  border: 1px solid var(--border); background: #1e1e1e; color: var(--text);
   letter-spacing: .03em; text-transform: uppercase; transition: all .15s;
 }
-.btn:hover { border-color: var(--dim); color: var(--text); }
+.btn:hover { border-color: var(--dim); color: #fff; background: #262626; }
 #sound[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
 #test { border-color: var(--yellow); color: var(--yellow); }
 #test:hover { background: var(--yellow); color: #000; }
@@ -68,7 +80,7 @@ select:focus { border-color: var(--yellow); }
 /* ─── MAIN GRID ─── */
 .layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr 350px;
   grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - 49px);
   min-height: 0;
@@ -111,9 +123,9 @@ select:focus { border-color: var(--yellow); }
 
 /* Signal tower */
 .tower-box {
-  padding: 1.25rem 1rem 1rem;
+  padding: .95rem 1rem .85rem;
   border-bottom: 1px solid var(--border);
-  display: flex; gap: 1rem; align-items: center;
+  display: flex; gap: .9rem; align-items: center;
 }
 .tower {
   display: flex; flex-direction: column; gap: .4rem;
@@ -152,44 +164,77 @@ select:focus { border-color: var(--yellow); }
 
 /* APD list */
 .apd-section {
-  flex: 1; overflow-y: auto; padding: 1rem;
-  display: flex; flex-direction: column; gap: .35rem;
+  flex: 1; min-height: 90px; overflow-y: auto; padding: .75rem .9rem;
+  display: flex; flex-direction: column; gap: .45rem;
 }
 .apd-section::-webkit-scrollbar { width: 4px; }
 .apd-section::-webkit-scrollbar-thumb { background: var(--border); }
-
-#items { list-style: none; display: flex; flex-direction: column; gap: .3rem; }
-.item {
-  display: grid; grid-template-columns: 1.5rem 1fr auto;
-  align-items: center; gap: .5rem;
-  padding: .5rem .65rem; border-radius: 4px;
-  border-left: 2px solid transparent;
-  background: #1a1a1a; font-size: .85rem;
-  transition: border-color .2s;
+.apd-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
 }
-.item[data-state="terpenuhi"]              { border-left-color: var(--green); }
-.item[data-state="tidak_terpenuhi"]        { border-left-color: var(--red); }
-.item[data-state="tidak_dapat_dipastikan"] { border-left-color: var(--amber); }
-.item .mark { font-weight: 700; font-size: .9rem; }
-.item[data-state="terpenuhi"]              .mark { color: var(--green); }
-.item[data-state="tidak_terpenuhi"]        .mark { color: var(--red); }
-.item[data-state="tidak_dapat_dipastikan"] .mark { color: var(--amber); }
-.item .state { font-size: .72rem; color: var(--dim); font-family: 'JetBrains Mono', monospace; }
+.apd-prof {
+  font-size: .74rem; font-weight: 600; color: var(--yellow);
+  letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.apd-count {
+  font-family: 'JetBrains Mono', monospace; font-size: .68rem; color: var(--dim); flex-shrink: 0;
+}
+
+#items { list-style: none; display: flex; flex-direction: column; gap: .32rem; }
+.item {
+  display: grid; grid-template-columns: 28px 1fr auto;
+  align-items: center; gap: .55rem;
+  padding: .42rem .55rem; border-radius: 5px;
+  border: 1px solid #222; border-left: 3px solid var(--border);
+  background: #171717; font-size: .85rem;
+  transition: border-color .2s, background .2s;
+}
+.item[data-state="menunggu"][data-req="wajib"] { border-left-color: var(--yellow); }
+.item[data-state="menunggu"][data-req="opsional"] { border-left-color: var(--muted); opacity: .82; }
+.item[data-state="terpenuhi"]              { border-left-color: var(--green); background: rgba(0,230,118,.06); }
+.item[data-state="tidak_terpenuhi"]        { border-left-color: var(--red); background: rgba(255,61,61,.08); }
+.item[data-state="tidak_dapat_dipastikan"] { border-left-color: var(--amber); background: rgba(255,170,0,.06); }
+
+.apd-ico {
+  width: 28px; height: 28px; border-radius: 5px;
+  display: grid; place-items: center;
+  background: #101010; border: 1px solid #2a2a2a; color: var(--dim);
+}
+.apd-ico svg { width: 18px; height: 18px; display: block; }
+.item[data-state="menunggu"][data-req="wajib"] .apd-ico { color: var(--yellow); border-color: rgba(245,196,0,.35); }
+.item[data-state="terpenuhi"]              .apd-ico { color: var(--green); border-color: rgba(0,230,118,.45); }
+.item[data-state="tidak_terpenuhi"]        .apd-ico { color: var(--red); border-color: rgba(255,61,61,.45); }
+.item[data-state="tidak_dapat_dipastikan"] .apd-ico { color: var(--amber); border-color: rgba(255,170,0,.45); }
+
+.item-main { display: flex; flex-direction: column; min-width: 0; gap: .08rem; }
+.item .name { font-weight: 500; font-size: .86rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-tag {
+  font-family: 'JetBrains Mono', monospace; font-size: .64rem; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--dim);
+}
+.item[data-req="wajib"] .item-tag { color: var(--yellow); }
+.item .state {
+  font-size: .72rem; font-family: 'JetBrains Mono', monospace; font-weight: 600;
+  color: var(--dim); white-space: nowrap;
+}
+.item[data-state="terpenuhi"]              .state { color: var(--green); }
+.item[data-state="tidak_terpenuhi"]        .state { color: var(--red); }
+.item[data-state="tidak_dapat_dipastikan"] .state { color: var(--amber); }
 
 /* Summary & History */
 .summary-section {
-  border-top: 1px solid var(--border); padding: .75rem 1rem;
-  display: flex; flex-direction: column; gap: .4rem;
+  border-top: 1px solid var(--border); padding: .65rem .9rem;
+  display: flex; flex-direction: column; gap: .35rem;
 }
 .summary-section dl {
-  display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; font-size: .78rem;
+  display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; font-size: .78rem;
 }
 .summary-section dt { color: var(--dim); }
 .summary-section dd { font-family: 'JetBrains Mono', monospace; color: var(--text); text-align: right; }
 
 .history-section {
-  border-top: 1px solid var(--border); padding: 1rem;
-  display: flex; flex-direction: column; gap: .5rem; max-height: 200px; overflow-y: auto;
+  border-top: 1px solid var(--border); padding: .75rem .9rem;
+  display: flex; flex-direction: column; gap: .4rem; max-height: 165px; overflow-y: auto;
 }
 .history-section::-webkit-scrollbar { width: 4px; }
 .history-section::-webkit-scrollbar-thumb { background: var(--border); }
@@ -235,11 +280,26 @@ td.empty { color: var(--dim); font-style: italic; }
   background: #1a1a1a; color: var(--text); border: 1px solid var(--border); outline: none;
 }
 .field input:focus, .field select:focus { border-color: var(--yellow); }
-.rule-list { display: flex; flex-direction: column; gap: .35rem; }
+.rule-list { display: flex; flex-direction: column; gap: .4rem; }
 .rule-row {
-  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .75rem;
-  padding: .4rem .6rem; background: #181818; border-radius: 4px; font-size: .84rem;
+  display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: .6rem;
+  padding: .42rem .55rem; background: #181818; border: 1px solid #242424; border-radius: 5px; font-size: .84rem;
 }
+.rule-row .apd-ico { color: var(--text); }
+.rule-row[data-req="wajib"] .apd-ico { color: var(--yellow); border-color: rgba(245,196,0,.4); }
+.rule-row[data-req="opsional"] .apd-ico { color: var(--dim); }
+.rule-row[data-req="tidak_diperlukan"] .apd-ico { opacity: .45; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: #121212; }
+.seg-btn {
+  font: inherit; font-size: .72rem; font-weight: 500;
+  padding: .28rem .52rem; border: none; background: transparent; color: var(--dim);
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+.seg-btn:hover { color: var(--text); background: #1f1f1f; }
+.seg-btn.active[data-val="wajib"] { background: rgba(245,196,0,.18); color: var(--yellow); font-weight: 700; }
+.seg-btn.active[data-val="opsional"] { background: rgba(156,163,175,.18); color: #e5e7eb; }
+.seg-btn.active[data-val="tidak_diperlukan"] { background: #222; color: var(--muted); }
 .modal-msg { font-size: .78rem; min-height: 1.1em; color: var(--red); }
 .modal-msg.ok { color: var(--green); }
 .modal-actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; padding-top: .4rem; border-top: 1px solid var(--border); }
@@ -258,7 +318,8 @@ td.empty { color: var(--dim); font-style: italic; }
   </div>
   <div class="nav-right">
     <span class="nav-label">Profil</span>
-    <select id="profile"></select>
+    <select id="profile" aria-label="Pilih profil APD"></select>
+    <div id="nav-icons" class="nav-icons" title="APD wajib profil aktif"></div>
     <button id="edit-profile" class="btn" type="button">Atur</button>
     <button id="sound" class="btn" type="button" aria-pressed="false">Suara</button>
     <button id="test"  class="btn" type="button">Uji</button>
@@ -296,6 +357,10 @@ td.empty { color: var(--dim); font-style: italic; }
     </div>
 
     <div class="apd-section" aria-live="polite">
+      <div class="apd-head">
+        <span class="apd-prof" id="apd-profile-name">Daftar APD Profil</span>
+        <span class="apd-count" id="apd-profile-count"></span>
+      </div>
       <ul id="items"></ul>
     </div>
 
@@ -354,13 +419,23 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 const STATUS_LABEL = { lengkap:'Lengkap', belum_lengkap:'Belum lengkap', tidak_dapat_dipastikan:'Tidak pasti' };
 const ITEM_MARK = {
+  menunggu:               ['•','Siap dicek'],
   terpenuhi:              ['✓','OK'],
   tidak_terpenuhi:        ['✕','Tidak dipakai'],
   tidak_dapat_dipastikan: ['?','Tidak terlihat'],
 };
+const APD_ICONS = {
+  helmet:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a7 7 0 0 1 14 0v1H5v-1z"/><path d="M3 16.5h18"/><path d="M12 7v5"/></svg>',
+  vest:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l4 5 4-5h3v16H5V4h3z"/><path d="M5 12h14"/><path d="M8 12v8"/><path d="M16 12v8"/></svg>',
+  gloves:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13V7a1 1 0 0 1 2 0v4V5.5a1 1 0 0 1 2 0V11V4.5a1 1 0 0 1 2 0V11V7a1 1 0 0 1 2 0v6.5l1.5-1.5a1.2 1.2 0 0 1 1.7 1.7l-3.2 4.3a2 2 0 0 1-1.6.8H9a2 2 0 0 1-2-2V13z"/><path d="M7 20.5h8"/></svg>',
+  boots:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h6v9l5 2a2 2 0 0 1 1.5 1.9V19H5.5v-2L7 15V4z"/><path d="M5.5 21h14"/></svg>',
+  goggles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="8" height="7" rx="2.5"/><rect x="13" y="8" width="8" height="7" rx="2.5"/><path d="M11 11.5h2"/><path d="M3 10.5l-1 .5"/><path d="M21 10.5l1 .5"/></svg>',
+  mask:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5C6 8 8.7 7 12 7s6 1 6 2.5v3.8c0 2.6-2.7 4.7-6 4.7s-6-2.1-6-4.7V9.5z"/><path d="M6 10c-2 0-3 1-3 2.5S4 15 6 15"/><path d="M18 10c2 0 3 1 3 2.5S20 15 18 15"/><path d="M9 11.5h6"/><path d="M9.5 14h5"/></svg>',
+};
+const apdIcon = item => APD_ICONS[item] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/></svg>';
 const LAMP_LABEL = { OFF:'mati', GREEN:'hijau', YELLOW:'kuning', RED:'merah', FAULT:'fault' };
 const app = {
-  sound:false, ctx:null, lastBeep:null, lastTest:null,
+  sound:false, ctx:null, lastBeep:null, lastTest:null, lastItems:[],
   serverLamp:'OFF', testLamp:null, testTimers:[], pollTimer:null, polling:false, repoll:false,
   profileSig:'', profilesData:null
 };
@@ -421,18 +496,66 @@ function dot(id, state) {
   el.classList.toggle('err', state === 'err');
 }
 
+function activeProfileObj(stateProfile) {
+  const d = app.profilesData;
+  if (!d || !d.profiles) return null;
+  const pid = (stateProfile && stateProfile.id) || $('#profile').value || d.active;
+  return d.profiles.find(p => p.id === pid) || d.profiles[0] || null;
+}
+
+function itemNameMap() {
+  const items = (app.profilesData && app.profilesData.items) || [];
+  return Object.fromEntries(items.map(it => [it.item, it.name]));
+}
+
+function renderNavIcons(prof) {
+  const el = $('#nav-icons');
+  if (!el) return;
+  if (!prof) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  const names = itemNameMap();
+  const req = (prof.rules || []).filter(r => r.requirement === 'wajib');
+  if (!req.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = req.map(r =>
+    `<span class="nav-ico" title="Wajib: ${esc(names[r.item] || r.item)}">${apdIcon(r.item)}</span>`
+  ).join('');
+}
+
+function renderApdList(items, stateProfile) {
+  const prof = activeProfileObj(stateProfile);
+  const names = itemNameMap();
+  renderNavIcons(prof);
+  let list = items && items.length ? items : null;
+  if (!list && prof) {
+    list = (prof.rules || [])
+      .filter(r => r.requirement !== 'tidak_diperlukan')
+      .map(r => ({ item: r.item, name: names[r.item] || r.item, requirement: r.requirement, state: 'menunggu' }));
+  }
+  list = list || [];
+  $('#apd-profile-name').textContent = (prof && prof.name) || (stateProfile && stateProfile.name) || 'Daftar APD';
+  const wajibN = list.filter(i => i.requirement === 'wajib').length;
+  const opsN = list.filter(i => i.requirement === 'opsional').length;
+  $('#apd-profile-count').textContent = list.length
+    ? (opsN ? `${wajibN} wajib · ${opsN} ops` : `${wajibN} wajib`)
+    : 'Belum ada aturan';
+  $('#items').innerHTML = list.map(i => {
+    const [mark, text] = ITEM_MARK[i.state] || ITEM_MARK.menunggu;
+    const req = i.requirement || 'wajib';
+    const tag = req === 'opsional' ? 'Opsional' : 'Wajib';
+    const stateTxt = i.state === 'menunggu' ? text : `${mark} ${text}`;
+    return `<li class="item" data-state="${esc(i.state)}" data-req="${esc(req)}">` +
+           `<span class="apd-ico" aria-hidden="true">${apdIcon(i.item)}</span>` +
+           `<span class="item-main"><span class="name">${esc(i.name)}</span><span class="item-tag">${tag}</span></span>` +
+           `<span class="state">${esc(stateTxt)}</span></li>`;
+  }).join('');
+}
+
 function render(s) {
   $('#panel').dataset.tone = toneOf(s);
   $('#headline').textContent = s.headline;
   $('#detail').textContent   = s.detail;
-  $('#items').innerHTML = (s.items||[]).map(i => {
-    const [mark,text] = ITEM_MARK[i.state];
-    const note = i.requirement==='opsional' ? ' (opsional)' : '';
-    return `<li class="item" data-state="${esc(i.state)}">` +
-           `<span class="mark">${mark}</span>` +
-           `<span class="name">${esc(i.name)}${note}</span>` +
-           `<span class="state">${text}</span></li>`;
-  }).join('');
+  app.lastItems = s.items || [];
+  renderApdList(app.lastItems, s.profile);
 
   const ind = s.indicator||{};
   app.serverLamp = ind.lamp || 'OFF';
@@ -457,10 +580,11 @@ function render(s) {
 function renderOffline() {
   clearTestAnim();
   app.serverLamp = 'OFF';
+  app.lastItems = [];
   $('#panel').dataset.tone = 'bad';
   $('#headline').textContent = 'Server offline';
   $('#detail').textContent   = 'Jalankan: python -m safework';
-  $('#items').innerHTML = '';
+  renderApdList([], null);
   setLamp('OFF');
   $('#chip-mode').textContent = 'OFFLINE';
   $('#chip-cam').textContent  = 'CAM --';
@@ -509,6 +633,7 @@ async function loadProfiles() {
   if (sig===app.profileSig) return; app.profileSig=sig;
   $('#profile').innerHTML = d.profiles.map(p =>
     `<option value="${esc(p.id)}"${p.id===d.active?' selected':''}>${esc(p.name)}</option>`).join('');
+  if (!app.lastItems.length) renderApdList([], {id: d.active});
 }
 
 function setModalMsg(text, ok=false) {
@@ -525,14 +650,16 @@ function fillProfileForm(p) {
   $('#pf-name').value = p ? p.name : '';
   $('#pf-desc').value = p ? (p.description || '') : '';
   $('#del-profile').style.display = p ? '' : 'none';
+  const opts = [['wajib','Wajib'], ['opsional','Opsional'], ['tidak_diperlukan','Tidak']];
   $('#pf-rules').innerHTML = items.map(it => {
     const val = ruleMap[it.item] || 'tidak_diperlukan';
-    return `<div class="rule-row"><span>${esc(it.name)}</span>` +
-      `<select data-item="${esc(it.item)}">` +
-      `<option value="wajib"${val==='wajib'?' selected':''}>Wajib</option>` +
-      `<option value="opsional"${val==='opsional'?' selected':''}>Opsional</option>` +
-      `<option value="tidak_diperlukan"${val==='tidak_diperlukan'?' selected':''}>Tidak diperlukan</option>` +
-      `</select></div>`;
+    const btns = opts.map(([v, lbl]) =>
+      `<button type="button" class="seg-btn${val===v?' active':''}" data-val="${v}" aria-pressed="${val===v}">${lbl}</button>`
+    ).join('');
+    return `<div class="rule-row" data-item="${esc(it.item)}" data-req="${esc(val)}">` +
+      `<span class="apd-ico" aria-hidden="true">${apdIcon(it.item)}</span>` +
+      `<span>${esc(it.name)}</span>` +
+      `<div class="seg" role="group" aria-label="${esc(it.name)}">${btns}</div></div>`;
   }).join('');
   setModalMsg('');
 }
@@ -583,10 +710,22 @@ async function poll() {
 
 function init() {
   $('#profile').addEventListener('change', async e => {
+    if (!app.lastItems.length) renderApdList([], {id: e.target.value});
     const r = await adminFetch('/api/profiles/active',{method:'POST',body:JSON.stringify({id:e.target.value})});
     if (!r.ok) app.profileSig='';
-    loadProfiles().catch(()=>{});
+    await loadProfiles().catch(()=>{});
     poll();
+  });
+  $('#pf-rules').addEventListener('click', e => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    const row = btn.closest('.rule-row');
+    row.dataset.req = btn.dataset.val;
+    row.querySelectorAll('.seg-btn').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
   });
   $('#edit-profile').addEventListener('click', openProfileModal);
   $('#close-modal').addEventListener('click', closeProfileModal);
@@ -596,7 +735,7 @@ function init() {
   $('#profile-form').addEventListener('submit', async e => {
     e.preventDefault();
     const id = $('#pf-id').value.trim().toLowerCase();
-    const rules = [...document.querySelectorAll('#pf-rules select')].map(s => ({item:s.dataset.item, requirement:s.value}));
+    const rules = [...document.querySelectorAll('#pf-rules .rule-row')].map(r => ({item:r.dataset.item, requirement:r.dataset.req}));
     const body = {id, name:$('#pf-name').value.trim(), description:$('#pf-desc').value.trim(), rules};
     const r = await adminFetch('/api/profiles', {method:'POST', body:JSON.stringify(body)});
     if (!r.ok) {

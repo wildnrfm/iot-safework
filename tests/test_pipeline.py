@@ -68,7 +68,10 @@ class PipelineTests(unittest.TestCase):
         app = create_app(svc)
 
         with TestClient(app) as client:
-            self.assertEqual(client.get("/").status_code, 200)
+            home = client.get("/")
+            self.assertEqual(home.status_code, 200)
+            for marker in ('id="nav-icons"', 'id="apd-profile-name"', "APD_ICONS", "seg-btn"):
+                self.assertIn(marker, home.text)
             self.assertEqual(client.get("/api/state").status_code, 200)
             self.assertEqual(client.get("/api/summary").status_code, 200)
             self.assertEqual(client.get("/api/history.csv").status_code, 200)
