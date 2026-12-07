@@ -69,8 +69,9 @@ select:focus { border-color: var(--yellow); }
 .layout {
   display: grid;
   grid-template-columns: 1fr 320px;
-  grid-template-rows: auto;
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - 49px);
+  min-height: 0;
 }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; height: auto; }
@@ -80,35 +81,18 @@ select:focus { border-color: var(--yellow); }
 .video-col {
   display: flex; flex-direction: column;
   border-right: 1px solid var(--border);
+  min-height: 0;
   overflow: hidden;
 }
 .video-box {
-  flex: 1; background: #000; position: relative;
-  display: grid; place-items: center;
+  flex: 1; min-height: 0; background: #000; position: relative;
+  display: grid; place-items: center; overflow: hidden;
 }
-.video-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
-
-.vid-overlay {
-  position: absolute; top: 0; left: 0; right: 0;
-  display: flex; justify-content: space-between; align-items: flex-start;
-  padding: .75rem 1rem; pointer-events: none;
-}
-.vid-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: .68rem; letter-spacing: .1em;
-  color: var(--yellow); background: rgba(0,0,0,.7);
-  border: 1px solid rgba(245,196,0,.3);
-  padding: .2rem .5rem; border-radius: 2px;
-}
-.rec-dot { display: flex; align-items: center; gap: .4rem; }
-.rec-dot::before {
-  content: ''; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--red); animation: blink-rec .9s infinite;
-}
-@keyframes blink-rec { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+.video-box img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 
 .statusbar {
   display: flex; align-items: center; gap: 1.5rem;
+  flex-shrink: 0;
   padding: .5rem 1rem; background: var(--dark);
   border-top: 1px solid var(--border);
   font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: var(--dim);
@@ -121,6 +105,7 @@ select:focus { border-color: var(--yellow); }
 /* ─── RIGHT PANEL ─── */
 .right-col {
   display: flex; flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -286,10 +271,6 @@ td.empty { color: var(--dim); font-style: italic; }
   <div class="video-col">
     <div class="video-box">
       <img id="video" src="/stream.mjpg" alt="Kamera pos cek">
-      <div class="vid-overlay">
-        <span class="vid-tag">CAM 01</span>
-        <span class="vid-tag rec-dot">REC</span>
-      </div>
     </div>
     <div class="statusbar">
       <div class="sb-item"><span id="sb-mode" class="sb-dot"></span><span id="chip-mode"></span></div>
