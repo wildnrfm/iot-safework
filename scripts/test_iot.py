@@ -32,20 +32,28 @@ def buka_serial(port: str, baudrate: int = 115200):
     ser = serial.Serial()
     ser.port = port
     ser.baudrate = baudrate
-    ser.timeout = 0.5
+    ser.timeout = 0.25
     ser.write_timeout = 1.0
     ser.dtr = False
     ser.rts = False
     ser.open()
-    # Beri waktu ESP32 selesai boot bila sempat ter-reset saat port dibuka.
-    deadline = time.monotonic() + 2.2
+    # Tunggu hingga ESP32 selesai boot dan merespons PING (bila sempat ter-reset saat port dibuka).
+    deadline = time.monotonic() + 3.5
     buf = b""
+    time.sleep(0.15)
     while time.monotonic() < deadline:
         if ser.in_waiting:
             buf += ser.read(ser.in_waiting)
             if b"READY" in buf:
+                buf = b""
+        ser.write(b"\nPING\n")
+        ser.flush()
+        time.sleep(0.25)
+        if ser.in_waiting:
+            buf += ser.read(ser.in_waiting)
+            if b"PONG" in buf:
                 break
-        time.sleep(0.1)
+    time.sleep(0.05)
     ser.reset_input_buffer()
     return ser
 
