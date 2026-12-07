@@ -14,6 +14,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,35 +52,48 @@ def deteksi_port():
     return list(list_ports.comports())
 
 
-def deteksi_kamera(maks=4, width=1920, height=1080):
+def deteksi_kamera(maks=4, width=1920, height=1080, backend=None):
     os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")  # indeks kamera yang tidak ada tidak perlu memenuhi layar dengan log
     try:
         import cv2
     except ImportError:
         print("OpenCV belum terpasang; kamera tidak bisa dideteksi.")
         return []
+    apis = {
+        "auto": cv2.CAP_ANY,
+        "dshow": getattr(cv2, "CAP_DSHOW", cv2.CAP_ANY),
+        "msmf": getattr(cv2, "CAP_MSMF", cv2.CAP_ANY),
+        "v4l2": getattr(cv2, "CAP_V4L2", cv2.CAP_ANY),
+    }
+    api = apis.get(backend, getattr(cv2, "CAP_DSHOW", cv2.CAP_ANY) if os.name == "nt" else cv2.CAP_ANY)
     hasil = []
     for i in range(maks):
-        cap = cv2.VideoCapture(i, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(i)
+        cap = cv2.VideoCapture(i, api)
         if not cap.isOpened():
             cap.release()
             continue
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        ok, frame = cap.read()
+        ok, frame = False, None
+        for _ in range(2):
+            ok, frame = cap.read()
         if ok and frame is not None:
             h, w = frame.shape[:2]
             hasil.append((i, w, h))
         cap.release()
+    if hasil:
+        time.sleep(0.4)   # beri waktu driver USB/DirectShow melepas kamera sebelum proses safework membukanya lagi
     return hasil
 
 
-def susun_perintah(weights, roi, kamera, port, debug, width=None, height=None):
+def susun_perintah(weights, roi, kamera, port, debug, width=None, height=None, backend=None):
     cmd = [sys.executable, "-m", "safework", "--weights", str(weights), "--camera", str(kamera), "--roi", roi]
     if width and height:
         cmd += ["--width", str(width), "--height", str(height)]
-    if os.name == "nt":
-        cmd += ["--camera-backend", "dshow"]
+    chosen_backend = backend or ("dshow" if os.name == "nt" else None)
+    if chosen_backend:
+        cmd += ["--camera-backend", chosen_backend]
     if port:
         cmd += ["--serial", port]
     if debug:
@@ -92,6 +106,7 @@ def main(argv=None):
     ap.add_argument("--weights", default=str(Path("runs") / "ppe-v2-ft1" / "weights" / "best.pt"))
     ap.add_argument("--roi", default="0.25,0,0.75,1")
     ap.add_argument("--camera", type=int, help="paksa nomor kamera (lewati deteksi)")
+    ap.add_argument("--camera-backend", choices=["auto", "dshow", "msmf", "v4l2"], help="paksa backend kamera")
     ap.add_argument("--width", type=int, help="lebar frame kamera (mis. 1920 atau 2560)")
     ap.add_argument("--height", type=int, help="tinggi frame kamera (mis. 1080 atau 1440)")
     ap.add_argument("--serial", help="paksa port ESP32, mis. COM5 (lewati deteksi)")
@@ -113,7 +128,7 @@ def main(argv=None):
     kamera = args.camera
     width, height = args.width, args.height
     if kamera is None:
-        hasil = deteksi_kamera(width=req_w, height=req_h)
+        hasil = deteksi_kamera(width=req_w, height=req_h, backend=args.camera_backend)
         kamera = pilih_kamera(hasil)
         if kamera is None:
             print("Tidak ada kamera yang terbaca. Cek kabel dan hub, lalu coba lagi atau pakai --camera N.")
@@ -138,7 +153,8 @@ def main(argv=None):
         env["SAFEWORK_ADMIN_TOKEN"] = secrets.token_urlsafe(8)
         print("Token admin untuk sesi ini (dipakai di dashboard):", env["SAFEWORK_ADMIN_TOKEN"])
 
-    cmd = susun_perintah(weights, args.roi, kamera, port, args.debug, width=width, height=height)
+    cmd = susun_perintah(weights, args.roi, kamera, port, args.debug, width=width, height=height,
+                         backend=args.camera_backend)
     print("Perintah:", " ".join(cmd))
     if args.dry_run:
         return 0

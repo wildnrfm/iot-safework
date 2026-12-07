@@ -174,12 +174,13 @@ class PipelineTests(unittest.TestCase):
         from unittest import mock
         from scripts.jalankan import main as jalankan_main, susun_perintah
 
-        cmd = susun_perintah("best.pt", "0.25,0,0.75,1", 0, "COM6", False, width=1920, height=1080)
+        cmd = susun_perintah("best.pt", "0.25,0,0.75,1", 0, "COM6", False, width=1920, height=1080, backend="msmf")
         self.assertIn("--width", cmd)
         self.assertIn("1920", cmd)
         self.assertIn("--height", cmd)
         self.assertIn("1080", cmd)
         self.assertIn("COM6", cmd)
+        self.assertIn("msmf", cmd)
 
         with tempfile.TemporaryDirectory() as td:
             w = Path(td) / "best.pt"
@@ -201,6 +202,36 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(Settings.from_args(["--fake"]).data_dir, "data_sim")
         self.assertEqual(Settings.from_args([]).data_dir, "data")
         self.assertEqual(Settings.from_args(["--fake", "--data-dir", "lain"]).data_dir, "lain")
+
+    def test_camera_membuka_ulang_bila_frame_awal_nol(self):
+        import sys
+        from unittest import mock
+        import numpy as np
+        from safework.sources import Camera
+
+        cam = Camera(index=0, backend="dshow")
+        caps = []
+
+        class FakeCap:
+            def __init__(self, frame):
+                self.frame = frame
+                self.released = False
+            def isOpened(self): return True
+            def set(self, *args): return True
+            def read(self): return True, self.frame
+            def release(self): self.released = True
+
+        frames = [np.zeros((4, 4, 3), dtype=np.uint8), np.full((4, 4, 3), 42, dtype=np.uint8)]
+        fake_cv2 = type("FakeCv2", (), {
+            "CAP_ANY": 0, "CAP_DSHOW": 700, "CAP_PROP_FOURCC": 6, "CAP_PROP_FRAME_WIDTH": 3, "CAP_PROP_FRAME_HEIGHT": 4,
+            "VideoWriter_fourcc": staticmethod(lambda *a: 1196444237),
+            "VideoCapture": staticmethod(lambda idx, api: caps.append(FakeCap(frames[len(caps)])) or caps[-1]),
+        })()
+        with mock.patch.dict(sys.modules, {"cv2": fake_cv2}), mock.patch("safework.sources.time.sleep"):
+            chosen = cam._open()
+        self.assertEqual(len(caps), 2)
+        self.assertTrue(caps[0].released)
+        self.assertIs(chosen, caps[1])
 
     def test_overlay_bukti_tebal_dan_berwarna_deteksi_diabaikan_tipis_dan_abu(self):
         import numpy as np
