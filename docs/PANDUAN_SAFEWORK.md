@@ -101,13 +101,17 @@ Selalu jalankan dari root proyek (`c:\Users\wildnrfm\Downloads\safework\safework
 
 ### Cara B: Peluncur Otomatis (Untuk Paket Siap Pakai)
 
-Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam beresolusi terbesar, mencari port COM ESP32, dan membuat token admin acak bila `SAFEWORK_ADMIN_TOKEN` belum diatur:
+Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam beresolusi terbesar, mencari port COM ESP32, dan membuat token admin acak untuk sesi berjalan (dicetak di terminal sebagai `Token admin untuk sesi ini`):
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\jalankan.py --width 1920 --height 1080 --debug
 ```
 
-Opsi berguna: `--dry-run`, `--camera N`, `--serial COMx`, `--width`, `--height`, `--tanpa-indikator`, `--weights path\best.pt` *(hapus `--debug` saat dipakai demo/operasi normal)*.
+- Untuk testing/demo lokal **langsung tanpa diminta token admin** saat ubah profil atau klik **Uji**, tambahkan `--tanpa-token`:
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\jalankan.py --width 1920 --height 1080 --tanpa-token --debug
+  ```
+- Opsi lain: `--dry-run`, `--camera N`, `--serial COMx`, `--width`, `--height`, `--tanpa-indikator`, `--weights path\best.pt` *(hapus `--debug` saat dipakai demo/operasi normal)*.
 
 ### Buka Dashboard, Mode Simulasi & Mematikan
 - **Buka dashboard**: akses **`http://127.0.0.1:8000`** di browser lalu tekan **`Ctrl + Shift + R`**.

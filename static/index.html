@@ -513,7 +513,8 @@ async function adminFetch(url, opts={}) {
   if (tok) h['X-Admin-Token'] = tok;
   let r = await fetch(url, {...opts, headers:h});
   if (r.status===401) {
-    const t = window.prompt('Token admin:'); if (!t) return r;
+    const t = window.prompt('Token admin (lihat "Token admin untuk sesi ini" di terminal peluncur):');
+    if (!t) { sessionStorage.removeItem('adminToken'); return r; }
     sessionStorage.setItem('adminToken',t); h['X-Admin-Token']=t;
     r = await fetch(url, {...opts, headers:h});
   }

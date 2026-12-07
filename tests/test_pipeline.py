@@ -168,7 +168,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(Settings.from_args([]).weights, "runs/ppe-v2-ft1/weights/best.pt")
 
     def test_peluncur_susun_perintah_menyertakan_resolusi(self):
-        from scripts.jalankan import susun_perintah
+        import contextlib
+        import io
+        import os
+        from unittest import mock
+        from scripts.jalankan import main as jalankan_main, susun_perintah
 
         cmd = susun_perintah("best.pt", "0.25,0,0.75,1", 0, "COM6", False, width=1920, height=1080)
         self.assertIn("--width", cmd)
@@ -176,6 +180,22 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("--height", cmd)
         self.assertIn("1080", cmd)
         self.assertIn("COM6", cmd)
+
+        with tempfile.TemporaryDirectory() as td:
+            w = Path(td) / "best.pt"
+            w.write_bytes(b"pt")
+            argv = ["--weights", str(w), "--camera", "0", "--tanpa-indikator", "--dry-run"]
+            env = {k: v for k, v in os.environ.items() if k != "SAFEWORK_ADMIN_TOKEN"}
+            with mock.patch.dict(os.environ, env, clear=True):
+                buf1 = io.StringIO()
+                with contextlib.redirect_stdout(buf1):
+                    self.assertEqual(jalankan_main(argv), 0)
+                self.assertIn("Token admin", buf1.getvalue())
+
+                buf2 = io.StringIO()
+                with contextlib.redirect_stdout(buf2):
+                    self.assertEqual(jalankan_main(argv + ["--tanpa-token"]), 0)
+                self.assertNotIn("Token admin", buf2.getvalue())
 
     def test_simulasi_memakai_folder_data_sendiri_kecuali_ditentukan(self):
         self.assertEqual(Settings.from_args(["--fake"]).data_dir, "data_sim")

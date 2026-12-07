@@ -96,6 +96,7 @@ def main(argv=None):
     ap.add_argument("--height", type=int, help="tinggi frame kamera (mis. 1080 atau 1440)")
     ap.add_argument("--serial", help="paksa port ESP32, mis. COM5 (lewati deteksi)")
     ap.add_argument("--tanpa-indikator", action="store_true", help="jalan tanpa ESP32")
+    ap.add_argument("--tanpa-token", action="store_true", help="izinkan ubah profil/uji tanpa token admin (demo lokal)")
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="hanya cetak perintah")
     args = ap.parse_args(argv)
@@ -131,7 +132,9 @@ def main(argv=None):
         print("ESP32:", port)
 
     env = os.environ.copy()
-    if not env.get("SAFEWORK_ADMIN_TOKEN"):
+    if args.tanpa_token:
+        env.pop("SAFEWORK_ADMIN_TOKEN", None)
+    elif not env.get("SAFEWORK_ADMIN_TOKEN"):
         env["SAFEWORK_ADMIN_TOKEN"] = secrets.token_urlsafe(8)
         print("Token admin untuk sesi ini (dipakai di dashboard):", env["SAFEWORK_ADMIN_TOKEN"])
 
