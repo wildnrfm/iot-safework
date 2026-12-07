@@ -20,7 +20,7 @@ dependencies = [
 ai = ["ultralytics>=8.3"]
 dev = [
     "ruff>=0.8",
-    "httpx2>=2.16",
+    "httpx2>=2.0",
 ]
 
 [project.scripts]
