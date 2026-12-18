@@ -10,6 +10,7 @@ from typing import Optional
 @dataclass
 class Settings:
     fake: bool = False
+    image: Optional[str] = None              # uji tanpa kamera memakai satu berkas gambar statis
     weights: str = "runs/ppe-v2-ft1/weights/best.pt"   # model APD bawaan; bisa diganti lewat --weights
     camera_index: int = 0
     camera_width: int = 1280
@@ -43,6 +44,8 @@ class Settings:
         d = cls()
         p = argparse.ArgumentParser(prog="python -m safework", description="SAFEWORK AI - Pos Cek APD Cerdas")
         p.add_argument("--fake", action="store_true", help="mode simulasi: tanpa kamera dan tanpa model")
+        p.add_argument("--image", metavar="PATH",
+                       help="mode uji gambar statis: pakai berkas gambar, bukan kamera, tetap memakai model YOLO")
         p.add_argument("--weights", default=d.weights, help="berkas bobot YOLO (.pt)")
         p.add_argument("--camera", type=int, default=d.camera_index, help="indeks kamera")
         p.add_argument("--camera-backend", default=d.camera_backend, choices=["auto", "dshow", "msmf", "v4l2"])
@@ -65,6 +68,8 @@ class Settings:
         p.add_argument("--debug", action="store_true",
                        help="gambar zona APD dan keterangan bukti pada video (untuk kalibrasi)")
         a = p.parse_args(argv)
+        if a.fake and a.image:
+            p.error("--image tidak bisa digabung dengan --fake (mode gambar tetap memakai model YOLO)")
         roi = None
         if a.roi:
             try:
@@ -77,7 +82,7 @@ class Settings:
         if a.fake and data_dir == d.data_dir:
             data_dir = "data_sim"   # simulasi punya riwayat sendiri, supaya data nyata tidak tercampur
         return cls(
-            fake=a.fake, weights=a.weights, camera_index=a.camera, camera_backend=a.camera_backend,
+            fake=a.fake, image=a.image, weights=a.weights, camera_index=a.camera, camera_backend=a.camera_backend,
             camera_width=a.width, camera_height=a.height,
             serial_port=a.serial, data_dir=data_dir, host=a.host, port=a.port, target_fps=a.fps,
             access_log=a.access_log, conf_person=a.conf_person, conf_pos=a.conf_pos, conf_neg=a.conf_neg,

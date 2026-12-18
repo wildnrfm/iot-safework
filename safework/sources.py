@@ -1,8 +1,10 @@
-"""Sumber gambar: kamera USB lewat OpenCV."""
+"""Sumber gambar: kamera USB lewat OpenCV dan berkas gambar statis untuk uji tanpa kamera."""
 from __future__ import annotations
 
 import logging
+import os
 import time
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -84,3 +86,36 @@ class Camera:
         if self._cap is not None:
             self._cap.release()
             self._cap = None
+
+
+def baca_gambar(path: str | os.PathLike):
+    """Baca berkas gambar menjadi array BGR. Memakai imdecode agar path Unicode di Windows tetap aman."""
+    import cv2
+    import numpy as np
+
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"Berkas gambar tidak ditemukan: {p}")
+    raw = np.fromfile(str(p), dtype=np.uint8)
+    frame = cv2.imdecode(raw, cv2.IMREAD_COLOR) if raw.size else None
+    if frame is None:
+        raise ValueError(f"Berkas gambar tidak dapat dibaca sebagai gambar: {p}")
+    return frame
+
+
+class ImageSource:
+    """Sumber gambar statis untuk menguji pipeline tanpa kamera.
+
+    Setiap `read()` mengembalikan salinan frame baru supaya overlay kotak deteksi tidak menumpuk
+    pada gambar aslinya saat mode uji gambar dijalankan berulang.
+    """
+
+    def __init__(self, path: str | os.PathLike):
+        self.path = Path(path)
+        self._frame = baca_gambar(self.path)
+
+    def read(self):
+        return self._frame.copy()
+
+    def close(self) -> None:
+        pass

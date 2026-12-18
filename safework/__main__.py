@@ -13,7 +13,10 @@ def main(argv=None) -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = Settings.from_args(argv)
-    service = build_service(settings)
+    try:
+        service = build_service(settings)
+    except (FileNotFoundError, ValueError) as exc:
+        raise SystemExit(f"Gagal memulai: {exc}") from exc
     app = create_app(service)
 
     class GracefulServer(uvicorn.Server):
@@ -29,7 +32,7 @@ def main(argv=None) -> None:
 
     config = uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info",
                             access_log=settings.access_log, timeout_graceful_shutdown=3)
-    mode = "simulasi" if settings.fake else "nyata"
+    mode = "uji gambar" if settings.image else ("simulasi" if settings.fake else "nyata")
     print(f"SAFEWORK AI ({mode}) -> http://{settings.host}:{settings.port}   (Ctrl+C untuk berhenti)")
     try:
         GracefulServer(config).run()

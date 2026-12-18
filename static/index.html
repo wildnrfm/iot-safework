@@ -567,9 +567,13 @@ function render(s) {
   else setLamp(app.testLamp || app.serverLamp);
 
   const ser = ind.serial;
-  const sim = s.mode==='simulasi';
-  $('#chip-mode').textContent = sim ? 'SIMULASI' : 'LIVE';
-  $('#chip-cam').textContent  = s.camera_ok ? 'CAM OK' : 'CAM ERR';
+  const mode = s.mode || 'nyata';
+  const sim = mode==='simulasi';
+  const img = mode==='gambar';
+  $('#chip-mode').textContent = sim ? 'SIMULASI' : (img ? 'UJI GAMBAR' : 'LIVE');
+  $('#chip-cam').textContent  = img
+    ? (s.camera_ok ? 'GAMBAR OK' : 'GAMBAR ERR')
+    : (s.camera_ok ? 'CAM OK' : 'CAM ERR');
   $('#chip-esp').textContent  = ser ? 'ESP32 '+(ser.connected?ser.port:'DISC') : 'NO ESP32';
   $('#chip-fps').textContent  = (s.fps||0).toFixed(1)+' fps';
   dot('sb-mode', sim ? '' : 'on');

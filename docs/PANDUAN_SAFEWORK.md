@@ -116,6 +116,7 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 ### Buka Dashboard, Mode Simulasi & Mematikan
 - **Buka dashboard**: akses **`http://127.0.0.1:8000`** di browser lalu tekan **`Ctrl + Shift + R`**.
 - **Cadangan demo tanpa kamera/ESP32/Ultralytics**: `.\.venv\Scripts\python.exe -m safework --fake`
+- **Uji gambar tanpa kamera**: .\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\foto.jpg" --debug --keluaran data_local\uji\hasil.jpg (satu berkas) atau .\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\folder-gambar" --keluaran data_local\uji\folder-hasil (satu folder; ringkasan per gambar, --keluaran = folder anotasi) - atau dashboard dengan .\.venv\Scripts\python.exe -m safework --image "C:\path\foto.jpg".
 - **Mematikan aplikasi**: tekan `Ctrl + C` di PowerShell. Setelah `> 5` detik tanpa heartbeat, ESP32 menyalakan kedip kuning aman.
 
 ---
@@ -256,6 +257,8 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 ## 7. Pelatihan Ulang Model (Opsional)
 
 Model bawaan saat ini adalah `runs/ppe-v2-ft1/weights/best.pt` (**YOLO11n**, 14 kelas termasuk `mask` dan `no_mask`, hasil fine-tune dari baseline `ppe-v1` lewat [docs/notebooks/train_ppe_v2_colab.ipynb](notebooks/train_ppe_v2_colab.ipynb)).
+
+> Model APD lama (YOLOv5, 5 kelas) sudah dihapus dan tidak dipakai. Alasan dan aset lokal yang masih disimpan ada di [legacy-apd.md](legacy-apd.md).
 
 ### Kapan Perlu Melatih Ulang?
 Hanya jika setelah menyetel `--conf-pos` / `--conf-neg` / `ZONES`, hasil **Tahap 3** di kamera asli masih belum memenuhi patokan (misalnya sering hijau palsu pada sepatu kets/kacamata baca, atau kelas seperti `no_goggle` jarang terdeteksi di pencahayaan pos).

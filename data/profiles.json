@@ -1,5 +1,5 @@
 {
-  "active": "pekerja-proyek-desa",
+  "active": "penyemprot-pestisida",
   "profiles": [
     {
       "id": "penyemprot-pestisida",
@@ -7,7 +7,11 @@
       "description": "Contoh konfigurasi. Sesuaikan dengan label produk dan penilaian risiko. Catatan: deteksi mask bukan respirator kimia.",
       "rules": [
         {
-          "item": "mask",
+          "item": "helmet",
+          "requirement": "wajib"
+        },
+        {
+          "item": "vest",
           "requirement": "wajib"
         },
         {
@@ -15,11 +19,15 @@
           "requirement": "wajib"
         },
         {
+          "item": "boots",
+          "requirement": "wajib"
+        },
+        {
           "item": "goggles",
           "requirement": "wajib"
         },
         {
-          "item": "boots",
+          "item": "mask",
           "requirement": "wajib"
         }
       ]
@@ -38,16 +46,20 @@
           "requirement": "wajib"
         },
         {
-          "item": "boots",
+          "item": "gloves",
           "requirement": "wajib"
         },
         {
-          "item": "gloves",
+          "item": "boots",
           "requirement": "wajib"
         },
         {
           "item": "goggles",
           "requirement": "opsional"
+        },
+        {
+          "item": "mask",
+          "requirement": "tidak_diperlukan"
         }
       ]
     }
