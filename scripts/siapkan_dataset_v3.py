@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import json
 import shutil
+import zipfile
 from collections import Counter
 from pathlib import Path
 
@@ -85,6 +87,36 @@ def read_labels(path: Path) -> list[list[str]]:
         if len(parts) >= 5:
             rows.append(parts)
     return rows
+
+
+def _coco_rows(annotations: list[dict], img_w: int, img_h: int, cat_id_to_name: dict[int, str]) -> tuple[list[str], Counter]:
+    rows = []
+    dropped = Counter()
+    for ann in annotations:
+        cat = cat_id_to_name.get(ann.get("category_id"))
+        if cat is None:
+            dropped["<unknown_category>"] += 1
+            continue
+        mapped = NAME_MAP.get(norm(cat))
+        if mapped is None or mapped not in NAME2ID:
+            dropped[cat] += 1
+            continue
+        bbox = ann.get("bbox") or [0, 0, 0, 0]
+        x, y, w, h = (float(v) for v in bbox[:4])
+        if img_w <= 0 or img_h <= 0 or w <= 0 or h <= 0:
+            dropped["<bad_bbox>"] += 1
+            continue
+        cx = (x + w / 2) / img_w
+        cy = (y + h / 2) / img_h
+        nw = w / img_w
+        nh = h / img_h
+        # clamp
+        cx = min(max(cx, 0.0), 1.0)
+        cy = min(max(cy, 0.0), 1.0)
+        nw = min(max(nw, 0.0), 1.0)
+        nh = min(max(nh, 0.0), 1.0)
+        rows.append(f"{NAME2ID[mapped]} {cx:.6f} {cy:.6f} {nw:.6f} {nh:.6f}")
+    return rows, dropped
 
 
 def remap_label_rows(rows: list[list[str]], src_names: dict[int, str]) -> tuple[list[str], Counter]:
@@ -186,6 +218,102 @@ def write_data_yaml(out_root: Path) -> None:
     (out_root / "data.yaml").write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
+def add_coco_source(path: Path, source: str, split_out: str, out_root: Path,
+                     seen_hashes: set[str], excluded_hashes: set[str], manifest_rows: list[dict],
+                     counters: Counter) -> None:
+    """Tambah sumber COCO (folder atau .zip) berisi _annotations.coco.json + gambar."""
+    img_out = out_root / "images" / split_out
+    lab_out = out_root / "labels" / split_out
+    img_out.mkdir(parents=True, exist_ok=True)
+    lab_out.mkdir(parents=True, exist_ok=True)
+
+    def handle_one(name: str, data: bytes, ann_rows: list[dict], img_w: int, img_h: int,
+                   cat_id_to_name: dict[int, str]) -> None:
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in excluded_hashes:
+            counters[f"{source}/{split_out}/skipped_excluded_clean_c"] += 1
+            return
+        if digest in seen_hashes:
+            counters[f"{source}/{split_out}/skipped_duplicate"] += 1
+            return
+        remapped, dropped = _coco_rows(ann_rows, img_w, img_h, cat_id_to_name)
+        for k, v in dropped.items():
+            counters[f"{source}/{split_out}/dropped_label:{k}"] += v
+        if not remapped:
+            counters[f"{source}/{split_out}/skipped_no_mapped_labels"] += 1
+            return
+        src_name = Path(name).name
+        safe_stem = f"{source}__{Path(src_name).stem}".replace(" ", "_")
+        suffix = Path(src_name).suffix.lower() or ".jpg"
+        out_img = img_out / f"{safe_stem}{suffix}"
+        out_lab = lab_out / f"{safe_stem}.txt"
+        if out_img.exists() or out_lab.exists():
+            safe_stem = f"{safe_stem}__{digest[:10]}"
+            out_img = img_out / f"{safe_stem}{suffix}"
+            out_lab = lab_out / f"{safe_stem}.txt"
+        out_img.write_bytes(data)
+        out_lab.write_text("\n".join(remapped) + "\n", encoding="utf-8")
+        seen_hashes.add(digest)
+        counters[f"{source}/{split_out}/kept_images"] += 1
+        counters[f"{source}/{split_out}/kept_boxes"] += len(remapped)
+        manifest_rows.append({
+            "source": source, "split": split_out, "src_image": name, "out_image": str(out_img),
+            "sha256": digest, "boxes": len(remapped),
+        })
+
+    if path.is_file() and path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as z:
+            ann_name = next((n for n in z.namelist() if n.endswith("_annotations.coco.json")), None)
+            if not ann_name:
+                raise SystemExit(f"COCO annotation tidak ditemukan di zip: {path}")
+            ann = json.loads(z.read(ann_name))
+            cat_id_to_name = {int(c["id"]): str(c["name"]) for c in ann.get("categories", [])}
+            anns_by_img: dict[int, list[dict]] = {}
+            for a in ann.get("annotations", []):
+                anns_by_img.setdefault(int(a["image_id"]), []).append(a)
+            for img in ann.get("images", []):
+                file_name = img.get("file_name")
+                if not file_name:
+                    continue
+                # try exact, then basename
+                member = file_name if file_name in z.namelist() else None
+                if member is None:
+                    base = Path(file_name).name
+                    member = next((n for n in z.namelist() if Path(n).name == base), None)
+                if member is None:
+                    counters[f"{source}/{split_out}/missing_image"] += 1
+                    continue
+                data = z.read(member)
+                handle_one(member, data, anns_by_img.get(int(img["id"]), []),
+                           int(img.get("width", 0)), int(img.get("height", 0)), cat_id_to_name)
+        print(f"{source} {split_out}: COCO zip {path.name}")
+        return
+
+    # directory
+    ann_path = path / "_annotations.coco.json"
+    if not ann_path.exists():
+        raise SystemExit(f"COCO annotation tidak ditemukan: {ann_path}")
+    ann = json.loads(ann_path.read_text(encoding="utf-8"))
+    cat_id_to_name = {int(c["id"]): str(c["name"]) for c in ann.get("categories", [])}
+    anns_by_img: dict[int, list[dict]] = {}
+    for a in ann.get("annotations", []):
+        anns_by_img.setdefault(int(a["image_id"]), []).append(a)
+    for img in ann.get("images", []):
+        file_name = img.get("file_name")
+        if not file_name:
+            continue
+        img_path = path / file_name
+        if not img_path.exists():
+            img_path = path / Path(file_name).name
+        if not img_path.exists():
+            counters[f"{source}/{split_out}/missing_image"] += 1
+            continue
+        data = img_path.read_bytes()
+        handle_one(str(img_path), data, anns_by_img.get(int(img["id"]), []),
+                   int(img.get("width", 0)), int(img.get("height", 0)), cat_id_to_name)
+    print(f"{source} {split_out}: COCO dir {path}")
+
+
 def add_yolo_dataset(root: Path, source: str, split_map: list[tuple[str, str]], out_root: Path,
                      seen_hashes: set[str], excluded_hashes: set[str], manifest_rows: list[dict],
                      counters: Counter) -> None:
@@ -219,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-cognisight", action="store_true")
     ap.add_argument("--extra-yolo", action="append", default=[],
                     help="Sumber YOLO tambahan: NAME=PATH (pakai split train/val atau train/valid). Bisa diulang.")
+    ap.add_argument("--coco", action="append", default=[],
+                    help="Sumber COCO tambahan: NAME:SPLIT=PATH (SPLIT train/val). PATH bisa folder atau .zip. Bisa diulang.")
     ap.add_argument("--force", action="store_true", help="hapus folder output jika sudah ada")
     a = ap.parse_args(argv)
 
@@ -258,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         add_yolo_dataset(Path(a.cognisight), "cognisight", [("train", "train"), ("valid", "val")],
                          out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
 
-    # 3) Sumber YOLO tambahan (mis. PPEs COCO) jika ada
+    # 3) Sumber YOLO tambahan jika ada
     for spec in a.extra_yolo:
         if "=" not in spec:
             raise SystemExit(f"Format --extra-yolo harus NAME=PATH, dapat: {spec}")
@@ -266,6 +396,19 @@ def main(argv: list[str] | None = None) -> int:
         name = name.strip() or "extra"
         add_yolo_dataset(Path(path.strip()), name, [("train", "train"), ("val", "val"), ("valid", "val")],
                          out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
+
+    # 4) Sumber COCO tambahan (mis. keremberke/PPEs COCO)
+    for spec in a.coco:
+        # format: NAME:SPLIT=PATH
+        if "=" not in spec or ":" not in spec.split("=", 1)[0]:
+            raise SystemExit(f"Format --coco harus NAME:SPLIT=PATH (SPLIT train/val), dapat: {spec}")
+        left, path = spec.split("=", 1)
+        name, split_out = left.rsplit(":", 1)
+        name = name.strip() or "coco"
+        split_out = split_out.strip()
+        if split_out not in ("train", "val"):
+            raise SystemExit(f"SPLIT --coco harus train atau val, dapat: {split_out}")
+        add_coco_source(Path(path.strip()), name, split_out, out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
 
     write_data_yaml(out_root)
     manifest_path = out_root / "manifest.csv"
