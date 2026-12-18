@@ -186,6 +186,28 @@ def write_data_yaml(out_root: Path) -> None:
     (out_root / "data.yaml").write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
+def add_yolo_dataset(root: Path, source: str, split_map: list[tuple[str, str]], out_root: Path,
+                     seen_hashes: set[str], excluded_hashes: set[str], manifest_rows: list[dict],
+                     counters: Counter) -> None:
+    data_yaml = root / "data.yaml"
+    if not data_yaml.exists():
+        raise SystemExit(f"data.yaml tidak ditemukan: {data_yaml}")
+    names = load_names(data_yaml)
+    for split_src, split_out in split_map:
+        img_dir = root / "images" / split_src
+        lab_dir = root / "labels" / split_src
+        # also support split/images layout (e.g. cognisight style)
+        if not img_dir.is_dir():
+            img_dir = root / split_src / "images"
+            lab_dir = root / split_src / "labels"
+        if not img_dir.is_dir():
+            print(f"[skip] {source} split tidak ada: {split_src}")
+            continue
+        pairs = collect_yolo_split(img_dir, lab_dir)
+        add_split(pairs, names, split_out, source, out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
+        print(f"{source} {split_src}: {len(pairs)} gambar sumber")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Siapkan dataset YOLO v3 untuk SAFEWORK AI")
     ap.add_argument("--out", default=str(ROOT / "data_local" / "datasets" / "ppe_v3"))
@@ -195,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="SHA256 dari manifest ini dikecualikan (default: clean_c manifest)")
     ap.add_argument("--no-cppe", action="store_true")
     ap.add_argument("--no-cognisight", action="store_true")
+    ap.add_argument("--extra-yolo", action="append", default=[],
+                    help="Sumber YOLO tambahan: NAME=PATH (pakai split train/val atau train/valid). Bisa diulang.")
     ap.add_argument("--force", action="store_true", help="hapus folder output jika sudah ada")
     a = ap.parse_args(argv)
 
@@ -231,20 +255,17 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2) Cognisight train+valid (test DIKECUALIKAN)
     if not a.no_cognisight:
-        cog = Path(a.cognisight)
-        cog_yaml = cog / "data.yaml"
-        if not cog_yaml.exists():
-            raise SystemExit(f"Cognisight data.yaml tidak ditemukan: {cog_yaml}")
-        cog_names = load_names(cog_yaml)
-        for split_src, split_out in [("train", "train"), ("valid", "val")]:
-            img_dir = cog / split_src / "images"
-            lab_dir = cog / split_src / "labels"
-            if not img_dir.is_dir():
-                print(f"[skip] Cognisight split tidak ada: {img_dir}")
-                continue
-            pairs = collect_yolo_split(img_dir, lab_dir)
-            add_split(pairs, cog_names, split_out, "cognisight", out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
-            print(f"Cognisight {split_src}: {len(pairs)} gambar sumber")
+        add_yolo_dataset(Path(a.cognisight), "cognisight", [("train", "train"), ("valid", "val")],
+                         out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
+
+    # 3) Sumber YOLO tambahan (mis. PPEs COCO) jika ada
+    for spec in a.extra_yolo:
+        if "=" not in spec:
+            raise SystemExit(f"Format --extra-yolo harus NAME=PATH, dapat: {spec}")
+        name, path = spec.split("=", 1)
+        name = name.strip() or "extra"
+        add_yolo_dataset(Path(path.strip()), name, [("train", "train"), ("val", "val"), ("valid", "val")],
+                         out_root, seen_hashes, excluded_hashes, manifest_rows, counters)
 
     write_data_yaml(out_root)
     manifest_path = out_root / "manifest.csv"
