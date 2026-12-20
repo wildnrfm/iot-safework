@@ -14,16 +14,15 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import cv2
 from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = [
-    ("apd lengkap.png", {"hat": True, "vest": True, "gloves": True, "mask": True, "goggles": True, "boots": True}),
-    ("no gloves.png",   {"hat": True, "vest": True, "gloves": False, "mask": True, "goggles": True, "boots": True}),
-    ("no hat.png",      {"hat": False, "vest": True, "gloves": True, "mask": True, "goggles": True, "boots": True}),
-    ("no kacamata.png", {"hat": True, "vest": True, "gloves": True, "mask": True, "goggles": False, "boots": True}),
-    ("no mask and kacamata.png", {"hat": True, "vest": True, "gloves": True, "mask": False, "goggles": False, "boots": True}),
+    ("APD Lengkap.png", {"hat": True, "vest": True, "gloves": True, "mask": True, "goggles": True, "boots": True}),
+    ("Tanpa Gloves.png", {"hat": True, "vest": True, "gloves": False, "mask": True, "goggles": True, "boots": True}),
+    ("Tanpa Hat.png", {"hat": False, "vest": True, "gloves": True, "mask": True, "goggles": True, "boots": True}),
+    ("Tanpa Kacamata.png", {"hat": True, "vest": True, "gloves": True, "mask": True, "goggles": False, "boots": True}),
+    ("Tanpa Mask dan Kacamata.png", {"hat": True, "vest": True, "gloves": True, "mask": False, "goggles": False, "boots": True}),
 ]
 CLASSES = ["hat", "vest", "gloves", "mask", "goggles", "boots"]
 
@@ -52,7 +51,10 @@ def inside_person(box, person_box, margin=0.05):
     x1,y1,x2,y2 = box
     px1,py1,px2,py2 = person_box
     pw, ph = px2-px1, py2-py1
-    px1 -= pw*margin; px2 += pw*margin; py1 -= ph*margin; py2 += ph*margin
+    px1 -= pw*margin
+    px2 += pw*margin
+    py1 -= ph*margin
+    py2 += ph*margin
     cx, cy = (x1+x2)/2, (y1+y2)/2
     return px1 <= cx <= px2 and py1 <= cy <= py2
 
@@ -118,15 +120,19 @@ def main(argv=None):
             found = False
             best = 0.0
             for lab, score, box in dets:
-                if lab != c: continue
-                if score < thr: continue
+                if lab != c:
+                    continue
+                if score < thr:
+                    continue
                 if person_box is None or inside_person(box, person_box):
                     found = True
-                    if score > best: best = score
+                    if score > best:
+                        best = score
             pred = found
             exp = expected[c]
             good = pred == exp
-            if good: ok += 1
+            if good:
+                ok += 1
             mark = "OK" if good else "SALAH"
             cell = f"{'ADA' if pred else 'TIDAK'}({best:.2f})/{'ADA' if exp else 'TIDAK'}:{mark}"
             row.append(cell)

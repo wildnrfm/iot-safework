@@ -247,7 +247,7 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 | Kamera hitam atau salah pilih kamera | Konflik backend `dshow`, indeks tertukar, atau dipakai aplikasi lain | Gunakan backend bawaan `auto`/`msmf` (hindari `--camera-backend dshow`), ubah `--camera 0` ke `--camera 1`, tutup Zoom/Camera |
 | FPS rendah (`< 5.0`) | Resolusi 2K/1080p berat di CPU | Turunkan ke `--width 1280 --height 720` atau `--fps 10`, dan tutup aplikasi lain |
 | APD terpasang lengkap tapi terus **Kuning** | Confidence model `< 0.50` | Cek angka pada kotak `--debug`; jika stabil di `0.35–0.49`, jalankan dengan `--conf-pos 0.35` |
-| APD dilepas tapi **Kuning** terus (tidak **Merah**) | Recall `no_*` rendah atau ambang terlalu tinggi | Cek kotak tipis `no_*` abu-abu di `--debug`; jika muncul di `0.25–0.34`, tambah `--conf-neg 0.25` |
+| APD dilepas tapi **Kuning** terus (tidak **Merah**) | Bagian tubuh untuk APD itu terpotong tepi frame (mis. kepala/kaki di luar gambar) atau model tidak mendukung kelasnya | Pastikan seluruh tubuh dari kepala sampai kaki masuk frame; cek `alasan=tidak terlihat` pada keluaran `uji_gambar.py` |
 | Kotak tipis abu-abu padahal confidence tinggi | Deteksi jatuh di luar zona tubuh | Sesuaikan koordinat `ZONES` di [safework/labels.py](../safework/labels.py#L29-L36) |
 | Benda palsu memicu **Hijau Palsu** | Bias/keterbatasan dataset latih | Naikkan `--conf-pos 0.6`, atau tambah foto alat peraga lokal & latih ulang ([Bagian 7](#7-pelatihan-ulang-model-opsional)) |
 | Tidak bisa ganti/simpan profil atau klik **Uji** | Token admin belum dimasukkan | Isi `SAFEWORK_ADMIN_TOKEN` yang tercetak saat startup saat browser meminta token |

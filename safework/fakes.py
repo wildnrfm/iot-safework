@@ -37,6 +37,15 @@ class ScriptedDetector:
     supported_labels = None  # semua label dianggap didukung
     supports_crop = False    # koordinatnya mutlak (bukan hasil membaca gambar), jangan dipotong
     SCENARIOS = ("Lengkap", "APD pertama terbukti tidak dipakai", "APD terakhir tidak terlihat")
+    # Kotak orang yang terpotong tepi frame supaya APD yang hilang menjadi "tidak terlihat jelas".
+    CROPPED_PERSON = {
+        "helmet": (500.0, 0.0, 780.0, 660.0),
+        "goggles": (500.0, 0.0, 780.0, 660.0),
+        "mask": (500.0, 0.0, 780.0, 660.0),
+        "vest": (0.0, 40.0, 280.0, 700.0),
+        "gloves": (0.0, 40.0, 280.0, 700.0),
+        "boots": (500.0, 40.0, 780.0, 720.0),
+    }
 
     def __init__(self, profile_getter: Callable[[], Profile], present_seconds: float = 10.0,
                  gap_seconds: float = 4.0, clock: Callable[[], float] = time.monotonic):
@@ -59,14 +68,17 @@ class ScriptedDetector:
         optional = [r.item for r in profile.rules if r.requirement == Requirement.OPTIONAL]
         present = set(required) | set(optional)
         absent: set[str] = set()
+        person = PERSON_BOX
         n = index % 3
         self.scenario = self.SCENARIOS[n]
         if required and n == 1:
             present.discard(required[0])
             absent.add(required[0])
         elif required and n == 2:
-            present.discard(required[-1])
-        return scene(present, absent)
+            missing = required[-1]
+            present.discard(missing)
+            person = self.CROPPED_PERSON[missing]
+        return scene(present, absent, person=person)
 
 
 class SyntheticSource:

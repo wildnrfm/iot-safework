@@ -57,14 +57,37 @@ Opsi yang berguna:
 ```text
 --image PATH               uji tanpa kamera memakai gambar statis (mode uji gambar)
 --weights PATH             bobot model (bawaan: runs/ppe-v2-ft1/weights/best.pt)
+--imgsz 960                ukuran inferensi model utama (bawaan 640; model 6 kelas dilatih pada 960)
+--person-weights PATH      bobot model tambahan untuk deteksi orang bila model utama tanpa kelas person
+--person-imgsz 480         ukuran inferensi model orang (bawaan 640; lebih kecil = lebih cepat)
 --camera 1                 pilih kamera lain
 --camera-backend dshow     paksa DirectShow di Windows
 --width 1920 --height 1080 atur resolusi kamera (default 1280x720)
 --serial COM5              hubungkan ESP32
 --roi "0.25,0,0.75,1"      batasi area pemeriksaan
 --no-roi-crop              gunakan ROI sebagai filter, bukan pemotongan model
+--mirror                   balik gambar kamera kiri-kanan (mode cermin/selfie)
+--conf-pos-item mask=0.25  ambang APD terpasang khusus per item (boleh diulang)
 --fps 10                   tetapkan target pemrosesan
+--confirm-frames 2         jumlah frame berturut-turut APD dianggap terpenuhi (bawaan 4)
+--violation-votes 3        jumlah bukti pelanggaran dalam jendela (bawaan 3)
+--window-frames 10         ukuran jendela voting pelanggaran (bawaan 10)
+--check-seconds 12         batas waktu satu pemeriksaan (bawaan 3.0)
+--min-check-seconds 0.5    waktu minimum sebelum hasil pasti keluar (bawaan 1.0)
+--hold-seconds 10          lama hasil ditahan di layar dan lampu (bawaan 6.0)
+--absent-seconds 6         lama pekerja tidak terlihat sebelum dianggap pergi (bawaan 1.5)
 ```
+
+Di komputer tanpa GPU (dua model ±1 fps), waktu bawaan pos cek terlalu ketat: perbesar
+`--check-seconds` dan `--absent-seconds`, kecilkan `--confirm-frames`/`--violation-votes`, misalnya
+`--confirm-frames 2 --violation-votes 2 --window-frames 6 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`.
+Dengan setelan itu lampu menyala ±2–3 detik setelah pekerja terlihat (2 evaluasi model). Selama
+pemeriksaan ulang otomatis setelah hasil belum lengkap, lampu tetap menyala sampai hasil baru keluar.
+Pratinjau video di dashboard dipisah dari loop inferensi: video tetap mengalir pada `--fps`
+(bawaan 10 fps) walau inferensi CPU hanya beberapa evaluasi per detik; chip FPS menampilkan
+`fps` video dan `AI` (fps inferensi). Untuk mempercepat inferensi, turunkan `--person-imgsz`
+(mis. 480) atau `--imgsz` (khusus profil tanpa masker seperti Pekerja Proyek Desa, 640 tetap
+akurat pada folder uji; profil Penyemprot Pestisida butuh 960 agar masker terdeteksi).
 
 ## Uji Gambar Tanpa Kamera
 
@@ -81,9 +104,23 @@ Untuk menguji kategori **Penyemprot Pestisida** (atau profil aktif lain di `data
 .\.venv\Scripts\python.exe -m safework --image "C:\path\foto-pekerja.jpg"
 ```
 
-Buka `http://127.0.0.1:8000` untuk mode dashboard. Mode `--image` menampilkan chip **UJI GAMBAR** dan **GAMBAR OK** (bukan `LIVE`), serta memakai `confirm_frames=1` karena gambar statis tidak berubah antar-frame. Status yang keluar tetap jujur: bila model tidak mendeteksi APD wajib, hasilnya **Kuning** (`tidak_dapat_dipastikan`) atau **Merah** (`belum_lengkap`), tidak dipaksa Hijau. Deteksi `mask` bukan verifikasi respirator kimia.
+Buka `http://127.0.0.1:8000` untuk mode dashboard. Mode `--image` menampilkan chip **UJI GAMBAR** dan **GAMBAR OK** (bukan `LIVE`), serta memakai `confirm_frames=1` karena gambar statis tidak berubah antar-frame. Status yang keluar tetap jujur: APD wajib yang tidak terdeteksi pada zona tubuh yang terlihat menghasilkan **Merah** (`belum_lengkap`); bila zona tubuhnya terpotong tepi frame (mis. kepala atau kaki di luar gambar) hasilnya **Kuning** (`tidak_dapat_dipastikan`). Tidak ada yang dipaksa Hijau. Deteksi `mask` bukan verifikasi respirator kimia.
 
 Untuk scripts\uji_gambar.py, argumen posisi bisa berupa satu berkas gambar atau satu folder. Pada mode folder, skrip memproses semua berkas gambar (.png/.jpg/.jpeg, urut nama), mencetak hasil per gambar, lalu menampilkan ringkasan akhir; jika --keluaran diisi, nilainya dipakai sebagai folder keluaran dan anotasi disimpan dengan nama berkas yang sama.
+
+Model 6 kelas (`runs/ppe6class-s-gpu/weights/best.pt`: hat, vest, gloves, mask, goggles, boots) tidak punya kelas `person`. Pakai `--person-weights runs/ppe-v2-ft1/weights/best.pt` agar orang dideteksi model lama, `--imgsz 960` (ukuran latih model 6 kelas), dan `--conf-pos-item` bila perlu ambang per kelas. Deteksi `vest` juga diverifikasi cepat: kotak yang didominasi oranye polos tanpa pita reflektif (mis. kaus oranye) ditolak, sehingga kaus oranye tidak dihitung rompi walaupun confidence model tinggi, sedangkan rompi reflektif asli tetap diterima walau confidence-nya sedang (mis. foto layar ponsel). Contoh profil Pekerja Proyek Desa:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa" --profil pekerja-proyek-desa --weights runs\ppe6class-s-gpu\weights\best.pt --person-weights runs\ppe-v2-ft1\weights\best.pt --imgsz 960
+```
+
+Untuk kamera + dashboard dengan model 6 kelas (pilih profil **Pekerja Proyek Desa** di dropdown dashboard):
+
+```powershell
+.\.venv\Scripts\python.exe -m safework --weights runs\ppe6class-s-gpu\weights\best.pt --person-weights runs\ppe-v2-ft1\weights\best.pt --imgsz 960 --camera 0
+```
+
+Untuk profil **Pekerja Proyek Desa** di CPU lambat, `--imgsz 640 --person-imgsz 480` (ditambah opsi waktu di atas) mempercepat inferensi ±2x dengan hasil folder uji tetap 11/11. Jangan pakai `--imgsz 640` untuk profil **Penyemprot Pestisida** karena deteksi `mask` hilang.
 
 ## Cara Kerja
 
@@ -94,8 +131,9 @@ Kamera -> YOLO -> Evaluasi profil -> State checkpoint -> Lampu/buzzer -> Dashboa
 ```
 
 - Orang terbesar dalam ROI dipilih sebagai subjek pemeriksaan.
-- APD wajib harus memiliki bukti positif atau dinilai tidak dapat dipastikan.
-- Bukti `no_*` memerlukan voting dalam beberapa frame sebelum menghasilkan "Belum lengkap".
+- APD wajib yang tidak terdeteksi pada zona tubuh yang terlihat dianggap tidak terpenuhi (Merah); zona tubuh yang terpotong tepi frame (mis. kepala atau kaki di luar gambar) dinilai tidak dapat dipastikan (Kuning). APD opsional tidak memengaruhi status akhir.
+- Kelas `no_*` (bila model memilikinya) juga dihitung sebagai bukti pelanggaran.
+- Bukti pelanggaran memerlukan voting dalam beberapa frame sebelum menghasilkan "Belum lengkap".
 - Kamera terputus lebih dari 3 detik menghasilkan kondisi aman `FAULT`.
 - ESP32 berhenti menerima heartbeat lebih dari 5 detik lalu masuk kondisi aman sendiri.
 

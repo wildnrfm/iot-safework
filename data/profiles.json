@@ -1,5 +1,5 @@
 {
-  "active": "penyemprot-pestisida",
+  "active": "pekerja-proyek-desa",
   "profiles": [
     {
       "id": "penyemprot-pestisida",
@@ -55,11 +55,11 @@
         },
         {
           "item": "goggles",
-          "requirement": "opsional"
+          "requirement": "wajib"
         },
         {
           "item": "mask",
-          "requirement": "tidak_diperlukan"
+          "requirement": "opsional"
         }
       ]
     }

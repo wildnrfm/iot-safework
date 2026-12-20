@@ -165,7 +165,10 @@ class Checkpoint:
             return ItemState.MET, "terlihat"
         if len(hist) < self.cfg.confirm_frames:
             return ItemState.UNCERTAIN, "belum_stabil"
-        return ItemState.UNCERTAIN, hist[-1][1]
+        last_reason = hist[-1][1]
+        if last_reason in ("tidak_terlihat", "belum_diperiksa", "kelas_tidak_didukung", "bukti_bertentangan"):
+            return ItemState.UNCERTAIN, last_reason
+        return ItemState.UNCERTAIN, "belum_stabil"
 
     def _all_required_decided(self) -> bool:
         """Semua APD wajib sudah pasti (terpenuhi atau terbukti tidak dipakai)."""
@@ -202,8 +205,15 @@ class Checkpoint:
     def _end_result(self, now: float, person: bool) -> None:
         # Hasil belum lengkap + pekerja masih di depan kamera: periksa ulang otomatis
         # (pekerja melengkapi APD lalu langsung dicek lagi).
-        if person and self.last_result is not None and self.last_result.status != Status.COMPLETE:
-            self._start_check(now)
+        if self.last_result is not None and self.last_result.status != Status.COMPLETE:
+            if person:
+                self._start_check(now)
+                return
+            # Pekerja sedang tidak terdeteksi tepat saat hold habis: jangan kunci pemeriksaan.
+            # Begitu ia terlihat lagi, pemeriksaan berikutnya langsung dimulai tanpa menunggu pergi.
+            self.phase = Phase.WAITING
+            self._since = now
+            self._armed = True
             return
         # Hasil lengkap: tunggu sampai pekerja pergi sebelum memeriksa orang berikutnya.
         self.phase = Phase.WAITING

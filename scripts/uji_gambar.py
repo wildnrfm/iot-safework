@@ -36,6 +36,7 @@ STATE_LABEL = {
 REASON_LABEL = {
     "terlihat": "terlihat",
     "tidak_terlihat": "tidak terlihat",
+    "tidak_terdeteksi": "tidak terdeteksi",
     "kelas_tidak_didukung": "kelas tidak didukung model",
     "kelas_tidak_dipakai_terdeteksi": "kelas tidak dipakai terdeteksi",
     "bukti_bertentangan": "bukti bertentangan",
@@ -43,13 +44,17 @@ REASON_LABEL = {
 
 
 def analisis_gambar(gambar: str | Path, profile: Profile, detector, *, conf_person: float = 0.5,
-                    conf_pos: float = 0.5, conf_neg: float = 0.35
+                    conf_pos: float = 0.5, conf_neg: float = 0.35,
+                    conf_pos_items: Optional[dict] = None
                     ) -> tuple[object, list, FrameEvaluation]:
     """Jalankan detektor dan evaluator profil pada satu frame gambar (tanpa checkpoint)."""
     frame = ImageSource(gambar).read()
     detections = detector.detect(frame)
+    height, width = frame.shape[:2]
     evaluation = evaluate(detections, profile, supported=getattr(detector, "supported_labels", None),
-                          conf_person=conf_person, conf_pos=conf_pos, conf_neg=conf_neg)
+                          conf_person=conf_person, conf_pos=conf_pos, conf_neg=conf_neg,
+                          conf_pos_items=conf_pos_items,
+                          view_bounds=(0.0, 0.0, float(width), float(height)))
     return frame, detections, evaluation
 
 
@@ -180,11 +185,13 @@ def _keluaran_teks(profile: Profile, gambar: Path, frame, weights: Path, conf: f
 
 def _proses_satu(gambar: Path, profile: Profile, detector, *, weights: Path, conf: float,
                  conf_person: float, conf_pos: float, conf_neg: float, keluaran: Path | None,
-                 debug: bool) -> tuple[list[str], FrameEvaluation | None, str | None]:
+                 debug: bool, conf_pos_items: Optional[dict] = None
+                 ) -> tuple[list[str], FrameEvaluation | None, str | None]:
     try:
         frame, detections, evaluation = analisis_gambar(
             gambar, profile, detector,
-            conf_person=conf_person, conf_pos=conf_pos, conf_neg=conf_neg)
+            conf_person=conf_person, conf_pos=conf_pos, conf_neg=conf_neg,
+            conf_pos_items=conf_pos_items)
     except (FileNotFoundError, ValueError) as exc:
         return [f"Gagal memproses gambar: {gambar}", f"  {exc}"], None, str(exc)
 
@@ -205,14 +212,36 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--profil", default=None, help="id profil (default: profil aktif)")
     ap.add_argument("--data-dir", default=str(ROOT / "data"), help="folder data berisi profiles.json")
     ap.add_argument("--weights", default=str(ROOT / "runs" / "ppe-v2-ft1" / "weights" / "best.pt"))
+    ap.add_argument("--person-weights", default=None,
+                    help="bobot model tambahan untuk deteksi orang (bila model utama tidak punya kelas person)")
     ap.add_argument("--conf", type=float, default=0.25, help="ambang minimum keluaran model")
+    ap.add_argument("--imgsz", type=int, default=None,
+                    help="ukuran inferensi model (default: bawaan YoloDetector 640; model 6 kelas dilatih di 960)")
+    ap.add_argument("--person-imgsz", type=int, default=None,
+                    help="ukuran inferensi model tambahan (orang), default 640; lebih kecil = lebih cepat")
     ap.add_argument("--conf-person", type=float, default=0.5, help="ambang keyakinan orang")
     ap.add_argument("--conf-pos", type=float, default=0.5, help="ambang keyakinan APD terpasang")
+    ap.add_argument("--conf-pos-item", action="append", default=[], metavar="ITEM=ANGKA",
+                    help="ambang keyakinan APD terpasang khusus per item, mis. vest=0.94 (boleh diulang/koma)")
     ap.add_argument("--conf-neg", type=float, default=0.35, help='ambang keyakinan kelas "tidak dipakai"')
     ap.add_argument("--keluaran", default=None,
                     help="simpan gambar beranotasi (.jpg/.png); untuk folder, ini dipakai sebagai folder keluaran")
     ap.add_argument("--debug", action="store_true", help="gambar zona APD pada keluaran anotasi")
     a = ap.parse_args(argv)
+
+    conf_pos_items: dict[str, float] = {}
+    for raw in a.conf_pos_item:
+        for part in raw.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            item, sep, val = part.partition("=")
+            if not sep or not item.strip():
+                ap.error("--conf-pos-item harus berformat item=angka, mis. vest=0.94")
+            try:
+                conf_pos_items[item.strip().lower()] = float(val)
+            except ValueError:
+                ap.error(f"--conf-pos-item: angka tidak valid untuk '{item.strip()}': {val}")
 
     data_dir = Path(a.data_dir)
     if not data_dir.is_absolute() and not data_dir.exists():
@@ -231,7 +260,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         raise SystemExit(f"Berkas bobot tidak ditemukan: {a.weights}")
 
     target = Path(a.gambar)
-    detector = YoloDetector(str(weights), conf=a.conf)
+    det_kwargs = {"conf": a.conf}
+    if a.imgsz:
+        det_kwargs["imgsz"] = a.imgsz
+    if a.person_weights:
+        pw = _resolve_weights(a.person_weights)
+        if not pw.is_file():
+            raise SystemExit(f"Berkas bobot person tidak ditemukan: {a.person_weights}")
+        det_kwargs["person_weights"] = str(pw)
+    if a.person_imgsz:
+        det_kwargs["person_imgsz"] = a.person_imgsz
+    detector = YoloDetector(str(weights), **det_kwargs)
 
     if target.is_dir():
         gambar_list = _gambar_dalam_folder(target)
@@ -252,7 +291,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             lines, evaluation, error = _proses_satu(
                 gambar, profile, detector, weights=weights, conf=a.conf,
                 conf_person=a.conf_person, conf_pos=a.conf_pos, conf_neg=a.conf_neg,
-                keluaran=keluaran, debug=a.debug)
+                keluaran=keluaran, debug=a.debug, conf_pos_items=conf_pos_items)
             for line in lines:
                 print(line)
             status = _status_ringkas(evaluation, error)
@@ -278,7 +317,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         frame, detections, evaluation = analisis_gambar(
             a.gambar, profile, detector,
-            conf_person=a.conf_person, conf_pos=a.conf_pos, conf_neg=a.conf_neg)
+            conf_person=a.conf_person, conf_pos=a.conf_pos, conf_neg=a.conf_neg,
+            conf_pos_items=conf_pos_items)
     except (FileNotFoundError, ValueError) as exc:
         raise SystemExit(f"Gagal menguji gambar: {exc}") from exc
 

@@ -109,6 +109,119 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(frame.startswith(b"--frame") and b"\xff\xd8" in frame)   # JPEG di dalam frame MJPEG
         self.assertGreaterEqual(summary["total"], 2)
 
+    def test_stream_video_tetap_mengalir_saat_inferensi_lambat(self):
+        class SlowDetector:
+            supported_labels = None
+
+            def detect(self, frame):
+                time.sleep(0.5)
+                return []
+
+        tmp, svc, _ = build(SyntheticSource(320, 180), lambda p: SlowDetector(),
+                            runner_cfg=RunnerConfig(target_fps=20, fault_after_seconds=1.0))
+        self.addCleanup(tmp.cleanup)
+        svc.start()
+        try:
+            stream = svc.mjpeg()
+            started = time.monotonic()
+            frame = next(stream)
+            self.assertTrue(frame.startswith(b"--frame"))
+            self.assertLess(time.monotonic() - started, 0.4)       # frame pertama tidak menunggu inferensi
+            id1, _ = svc.runner.wait_for_frame(0, timeout=0.5)
+            id2, _ = svc.runner.wait_for_frame(id1, timeout=0.5)
+            self.assertGreater(id2, id1)                           # pratinjau tetap jalan saat model sibuk
+        finally:
+            svc.stop()
+
+    def test_lampu_tetap_menyala_saat_periksa_ulang_otomatis(self):
+        class MissingVestDetector:
+            supported_labels = None
+
+            def detect(self, frame):
+                from safework.fakes import scene
+                return scene(present=["helmet"], absent=["vest", "gloves", "boots"])
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        profiles = ProfileStore(Path(tmp.name) / "profiles.json")
+        profiles.set_active("pekerja-proyek-desa")
+        history = HistoryStore(":memory:")
+        indicator = MultiIndicator([VirtualIndicator()])
+        cp = Checkpoint(profiles.active(), CheckpointConfig(
+            confirm_frames=2, violation_votes=3, check_seconds=3.0, min_check_seconds=0.6,
+            hold_seconds=0.4, absent_seconds=1.0))
+        runner = Runner(SyntheticSource(320, 180), MissingVestDetector(), profiles, cp, indicator, history,
+                        RunnerConfig(target_fps=40, fault_after_seconds=1.0))
+        svc = Service(runner, profiles, history, indicator, mode="simulasi")
+        svc.start()
+        try:
+            self.assertTrue(wait_for(lambda: len(svc.history.recent()) >= 1, timeout=5))
+            self.assertEqual(svc.state()["indicator"]["lamp"], "RED")
+            # Hold habis -> CHECKING otomatis; lampu harus tetap merah sampai hasil baru keluar.
+            self.assertTrue(wait_for(lambda: svc.state()["phase"] == "memeriksa", timeout=3))
+            self.assertEqual(svc.state()["indicator"]["lamp"], "RED")
+            self.assertTrue(wait_for(lambda: len(svc.history.recent()) >= 2, timeout=5))
+        finally:
+            svc.stop()
+
+    def test_pemanasan_model_dijalankan_sebelum_deteksi_pertama(self):
+        class WarmDetector:
+            supported_labels = None
+
+            def __init__(self):
+                self.calls = []
+
+            def warmup(self):
+                self.calls.append("warmup")
+
+            def detect(self, frame):
+                self.calls.append("detect")
+                return []
+
+        det = WarmDetector()
+        tmp, svc, _ = build(SyntheticSource(64, 64), lambda p: det)
+        self.addCleanup(tmp.cleanup)
+        svc.start()
+        try:
+            self.assertTrue(wait_for(lambda: "detect" in det.calls, timeout=3))
+        finally:
+            svc.stop()
+        self.assertEqual(det.calls[0], "warmup")
+
+    def test_mode_mirror_membalik_frame_kamera(self):
+        import numpy as np
+
+        seen = {}
+
+        class PixelDetector:
+            supported_labels = None
+
+            def detect(self, frame):
+                seen["left"] = tuple(int(v) for v in frame[0, 0])
+                seen["right"] = tuple(int(v) for v in frame[0, -1])
+                return []
+
+        class SplitSource:
+            def read(self):
+                f = np.zeros((64, 64, 3), dtype=np.uint8)
+                f[:, :32] = (0, 0, 255)     # kiri merah (BGR)
+                f[:, 32:] = (255, 0, 0)     # kanan biru
+                return f
+
+            def close(self):
+                pass
+
+        tmp, svc, _ = build(SplitSource(), lambda p: PixelDetector(),
+                            runner_cfg=RunnerConfig(target_fps=20, mirror=True))
+        self.addCleanup(tmp.cleanup)
+        svc.start()
+        try:
+            self.assertTrue(wait_for(lambda: "left" in seen, timeout=3))
+        finally:
+            svc.stop()
+        self.assertEqual(seen["left"], (255, 0, 0))     # setelah dibalik, kiri jadi biru
+        self.assertEqual(seen["right"], (0, 0, 255))    # kanan jadi merah
+
     def test_kamera_dicabut_menjadi_gangguan_lalu_pulih(self):
         source = ToggleSource()
         tmp, svc, virtual = build(source, lambda p: ScriptedDetector(p.active, present_seconds=100, gap_seconds=1))
@@ -169,6 +282,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((s.port, s.serial_port, s.host), (9000, "COM5", "127.0.0.1"))
         self.assertEqual((s.camera_width, s.camera_height), (2560, 1440))
         self.assertEqual(Settings.from_args([]).weights, "runs/ppe-v2-ft1/weights/best.pt")
+        self.assertEqual(Settings.from_args([]).person_imgsz, 640)
+        self.assertEqual(Settings.from_args(["--person-imgsz", "480"]).person_imgsz, 480)
+        self.assertFalse(Settings.from_args([]).mirror)
+        self.assertTrue(Settings.from_args(["--mirror"]).mirror)
 
     def test_peluncur_susun_perintah_menyertakan_resolusi(self):
         import contextlib

@@ -55,6 +55,35 @@ class ModeGambarTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             Settings.from_args(["--fake", "--image", "contoh.png"])
 
+    def test_argumen_waktu_checkpoint_diteruskan(self):
+        s = Settings.from_args(["--confirm-frames", "2", "--violation-votes", "2", "--window-frames", "6",
+                                "--check-seconds", "12", "--min-check-seconds", "0.5",
+                                "--hold-seconds", "10", "--absent-seconds", "6"])
+        self.assertEqual((s.confirm_frames, s.violation_votes, s.window_frames, s.check_seconds,
+                          s.min_check_seconds, s.hold_seconds, s.absent_seconds),
+                         (2, 2, 6, 12.0, 0.5, 10.0, 6.0))
+
+    def test_imgsz_dan_person_weights_diteruskan_ke_detektor(self):
+        with tempfile.TemporaryDirectory() as td:
+            diterima = {}
+
+            class Detector(ScriptedDetector):
+                def __init__(self, weights, conf=0.25, imgsz=640, person_weights=None):
+                    diterima.update(weights=weights, conf=conf, imgsz=imgsz, person_weights=person_weights)
+                    from safework.profiles import default_profiles
+                    super().__init__(lambda: default_profiles()[0], present_seconds=100, gap_seconds=1)
+
+            path = Path(td) / "adegan.png"
+            simpan_gambar(path)
+            with mock.patch("safework.detectors.YoloDetector", Detector):
+                svc = build_service(Settings(
+                    image=str(path), data_dir=td, weights="model6.pt", person_weights="orang.pt",
+                    imgsz=960, conf_pos_items={"vest": 0.94}))
+            svc.history.close()
+            self.assertEqual(diterima, {"weights": "model6.pt", "conf": 0.25, "imgsz": 960,
+                                        "person_weights": "orang.pt"})
+            self.assertEqual(svc.runner.cfg.conf_pos_items, {"vest": 0.94})
+
     def test_service_mode_gambar_memakai_image_source_sampai_riwayat(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "adegan.png"
@@ -93,7 +122,7 @@ class UjiGambarCliTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
         self.gambar = self.dir / "foto.png"
-        simpan_gambar(self.gambar)
+        simpan_gambar(self.gambar, width=1280, height=720)   # cocok dengan koordinat scene()
         self.bobot = self.dir / "palsu.pt"
         self.bobot.write_bytes(b"bukan model; hanya untuk mock")
 
@@ -130,14 +159,19 @@ class UjiGambarCliTests(unittest.TestCase):
         self.assertIn("BELUM LENGKAP (Merah)", teks)
         self.assertNotIn("Status : LENGKAP", teks)
 
-    def test_apd_tidak_terlihat_tidak_menjadi_hijau(self):
+    def test_apd_tidak_terdeteksi_pada_tubuh_terlihat_menjadi_merah(self):
         teks = self._jalankan(scene(present=["mask"]))
+        self.assertIn("BELUM LENGKAP (Merah)", teks)
+        self.assertIn("tidak terdeteksi", teks)
+
+    def test_apd_tidak_terlihat_karena_kepala_terpotong_tetap_kuning(self):
+        teks = self._jalankan(scene(present=["gloves", "boots"], person=(500.0, 0.0, 780.0, 660.0)))
         self.assertIn("TIDAK DAPAT DIPASTIKAN (Kuning)", teks)
         self.assertIn("tidak terlihat", teks)
 
     def test_tanpa_apd_dan_tanpa_orang(self):
         teks = self._jalankan(scene(present=[]))
-        self.assertIn("TIDAK DAPAT DIPASTIKAN (Kuning)", teks)
+        self.assertIn("BELUM LENGKAP (Merah)", teks)
         teks = self._jalankan([])
         self.assertIn("TIDAK ADA ORANG TERDETEKSI", teks)
 
@@ -154,9 +188,9 @@ class FolderModeCliTests(unittest.TestCase):
         self.folder = self.dir / "img"
         self.folder.mkdir()
         # intentionally mixed case/extensions and a non-image file
-        simpan_gambar(self.folder / "b.JPG")
-        simpan_gambar(self.folder / "a.png")
-        simpan_gambar(self.folder / "c.jpeg")
+        simpan_gambar(self.folder / "b.JPG", width=1280, height=720)
+        simpan_gambar(self.folder / "a.png", width=1280, height=720)
+        simpan_gambar(self.folder / "c.jpeg", width=1280, height=720)
         (self.folder / "catatan.txt").write_text("abaikan", encoding="utf-8")
         self.bobot = self.dir / "palsu.pt"
         self.bobot.write_bytes(b"bukan model; hanya untuk mock")

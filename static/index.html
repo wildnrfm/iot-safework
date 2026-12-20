@@ -424,6 +424,22 @@ const ITEM_MARK = {
   tidak_terpenuhi:        ['✕','Tidak dipakai'],
   tidak_dapat_dipastikan: ['?','Tidak terlihat'],
 };
+function itemMark(i) {
+  if (i.state === 'tidak_terpenuhi') {
+    return i.reason === 'kelas_tidak_dipakai_terdeteksi'
+      ? ['✕', 'Tidak dipakai']
+      : ['✕', 'Tidak terdeteksi'];
+  }
+  if (i.state === 'tidak_dapat_dipastikan') {
+    return {
+      tidak_terlihat:       ['?', 'Tidak terlihat'],
+      belum_diperiksa:      ['?', 'Belum diperiksa'],
+      kelas_tidak_didukung: ['?', 'Tidak didukung model'],
+      bukti_bertentangan:   ['?', 'Bukti bertentangan'],
+    }[i.reason] || ['?', 'Belum stabil'];
+  }
+  return ITEM_MARK[i.state] || ITEM_MARK.menunggu;
+}
 const APD_ICONS = {
   helmet:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14a7 7 0 0 1 14 0v1H5v-1z"/><path d="M3 16.5h18"/><path d="M12 7v5"/></svg>',
   vest:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l4 5 4-5h3v16H5V4h3z"/><path d="M5 12h14"/><path d="M8 12v8"/><path d="M16 12v8"/></svg>',
@@ -539,7 +555,7 @@ function renderApdList(items, stateProfile) {
     ? (opsN ? `${wajibN} wajib · ${opsN} ops` : `${wajibN} wajib`)
     : 'Belum ada aturan';
   $('#items').innerHTML = list.map(i => {
-    const [mark, text] = ITEM_MARK[i.state] || ITEM_MARK.menunggu;
+    const [mark, text] = itemMark(i);
     const req = i.requirement || 'wajib';
     const tag = req === 'opsional' ? 'Opsional' : 'Wajib';
     const stateTxt = i.state === 'menunggu' ? text : `${mark} ${text}`;
@@ -575,7 +591,10 @@ function render(s) {
     ? (s.camera_ok ? 'GAMBAR OK' : 'GAMBAR ERR')
     : (s.camera_ok ? 'CAM OK' : 'CAM ERR');
   $('#chip-esp').textContent  = ser ? 'ESP32 '+(ser.connected?ser.port:'DISC') : 'NO ESP32';
-  $('#chip-fps').textContent  = (s.fps||0).toFixed(1)+' fps';
+  const df = s.detect_fps;
+  $('#chip-fps').textContent  = (s.fps||0).toFixed(1)+' fps' + (df !== undefined ? ' · AI '+(df||0).toFixed(1)+' fps' : '');
+  $('#chip-fps').title        = 'Stream video '+(s.fps||0).toFixed(1)+' fps'
+    + (df !== undefined ? ' · inferensi model '+(df||0).toFixed(1)+' fps' : '');
   dot('sb-mode', sim ? '' : 'on');
   dot('sb-cam',  s.camera_ok ? 'on' : 'err');
   dot('sb-esp',  ser ? (ser.connected ? 'on' : 'err') : '');

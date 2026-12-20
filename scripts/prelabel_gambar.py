@@ -49,7 +49,7 @@ def main(argv=None) -> int:
     img_out.mkdir(parents=True, exist_ok=True)
     lab_out.mkdir(parents=True, exist_ok=True)
 
-    det = YoloDetector(str(a.weights), conf=a.conf)
+    det = YoloDetector(str(a.weights), conf=a.conf, verify_vest=False)
     images = sorted([p for p in inp.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS], key=lambda p: p.name.lower())
     if not images:
         raise SystemExit(f"Tidak ada gambar di: {inp}")

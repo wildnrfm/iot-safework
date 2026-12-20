@@ -29,10 +29,36 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(self.states(ev)["gloves"], ItemState.NOT_MET)
         self.assertEqual(overall_status(ev.items), Status.INCOMPLETE)
 
-    def test_apd_tidak_terlihat_bukan_pelanggaran(self):
-        ev = evaluate(scene(present=["mask", "gloves", "boots"]), self.sprayer)  # kacamata tidak terlihat
+    def test_apd_wajib_tidak_terdeteksi_pada_tubuh_terlihat_adalah_pelanggaran(self):
+        ev = evaluate(scene(present=["mask", "gloves", "boots"]), self.sprayer)  # kacamata tidak terdeteksi
+        item = next(i for i in ev.items if i.item == "goggles")
+        self.assertEqual((item.state, item.reason), (ItemState.NOT_MET, "tidak_terdeteksi"))
+        self.assertEqual(overall_status(ev.items), Status.INCOMPLETE)
+
+    def test_kepala_terpotong_membuat_apd_kepala_tidak_pasti(self):
+        bounds = (0.0, 0.0, 1280.0, 720.0)
+        person = (500.0, 0.0, 780.0, 660.0)   # menempel tepi atas -> kepala terpotong
+        ev = evaluate(scene(present=[], person=person), self.sprayer, view_bounds=bounds)
         self.assertEqual(self.states(ev)["goggles"], ItemState.UNCERTAIN)
+        self.assertEqual(self.states(ev)["mask"], ItemState.UNCERTAIN)
+        # bagian tubuh lain masih terlihat -> tetap pelanggaran
+        self.assertEqual(self.states(ev)["gloves"], ItemState.NOT_MET)
+        self.assertEqual(self.states(ev)["boots"], ItemState.NOT_MET)
+
+    def test_kaki_terpotong_membuat_sepatu_tidak_pasti(self):
+        bounds = (0.0, 0.0, 1280.0, 720.0)
+        person = (500.0, 40.0, 780.0, 720.0)  # menempel tepi bawah -> kaki terpotong
+        ev = evaluate(scene(present=["mask", "gloves", "goggles"], person=person), self.sprayer,
+                      view_bounds=bounds)
+        self.assertEqual(self.states(ev)["boots"], ItemState.UNCERTAIN)
         self.assertEqual(overall_status(ev.items), Status.UNCERTAIN)
+
+    def test_tangan_terpotong_tepi_samping_membuat_sarung_tangan_tidak_pasti(self):
+        bounds = (0.0, 0.0, 1280.0, 720.0)
+        person = (0.0, 40.0, 280.0, 700.0)    # menempel tepi kiri -> tangan bisa terpotong
+        ev = evaluate(scene(present=["mask", "goggles", "boots"], person=person), self.sprayer,
+                      view_bounds=bounds)
+        self.assertEqual(self.states(ev)["gloves"], ItemState.UNCERTAIN)
 
     def test_bukti_bertentangan_dianggap_tidak_pasti(self):
         dets = scene(present=ALL4, absent=["gloves"])
@@ -41,7 +67,12 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual((item.state, item.reason), (ItemState.UNCERTAIN, "bukti_bertentangan"))
 
     def test_pelanggaran_mengalahkan_ketidakpastian(self):
-        ev = evaluate(scene(present=["mask", "boots"], absent=["gloves"]), self.sprayer)  # kacamata tak terlihat
+        profil = make_profile(("helmet", "wajib"), ("gloves", "wajib"))
+        person = (500.0, 0.0, 780.0, 660.0)   # kepala terpotong -> helm tidak pasti
+        dets = scene(present=[], absent=["gloves"], person=person)
+        ev = evaluate(dets, profil, view_bounds=(0.0, 0.0, 1280.0, 720.0))
+        self.assertEqual(self.states(ev)["helmet"], ItemState.UNCERTAIN)
+        self.assertEqual(self.states(ev)["gloves"], ItemState.NOT_MET)
         self.assertEqual(overall_status(ev.items), Status.INCOMPLETE)
 
     def test_tanpa_orang_atau_orang_berkeyakinan_rendah(self):
@@ -49,9 +80,9 @@ class EvaluatorTests(unittest.TestCase):
         low = [Detection("person", 0.3, PERSON_BOX)]
         self.assertFalse(evaluate(low, self.sprayer).person_found)
 
-    def test_opsional_dan_tidak_diperlukan_tidak_memengaruhi(self):
+    def test_opsional_tidak_terdeteksi_tetap_lengkap(self):
         profile = make_profile(("helmet", "wajib"), ("goggles", "opsional"), ("mask", "tidak_diperlukan"))
-        ev = evaluate(scene(present=["helmet"], absent=["goggles"]), profile)
+        ev = evaluate(scene(present=["helmet"]), profile)   # goggles tidak terdeteksi (opsional)
         self.assertEqual({i.item for i in ev.items}, {"helmet", "goggles"})  # masker tidak dievaluasi
         self.assertEqual(overall_status(ev.items), Status.COMPLETE)
 
@@ -65,19 +96,19 @@ class EvaluatorTests(unittest.TestCase):
         x1, y1, x2, y2 = PERSON_BOX
         helm_di_kaki = Detection("helmet", 0.9, (x1 + 100, y2 - 60, x2 - 100, y2))
         ev = evaluate([Detection("person", 0.9, PERSON_BOX), helm_di_kaki], make_profile(("helmet", "wajib")))
-        self.assertEqual(ev.items[0].state, ItemState.UNCERTAIN)
+        self.assertEqual(ev.items[0].state, ItemState.NOT_MET)
 
     def test_helm_milik_orang_lain_tidak_dihitung(self):
         orang_kecil = (50.0, 300.0, 150.0, 600.0)
         dets = scene(present=[]) + scene(present=["helmet"], person=orang_kecil)
         ev = evaluate(dets, make_profile(("helmet", "wajib")))  # subjek = orang terbesar, tanpa helm
         self.assertEqual(ev.person_box, PERSON_BOX)
-        self.assertEqual(ev.items[0].state, ItemState.UNCERTAIN)
+        self.assertEqual(ev.items[0].state, ItemState.NOT_MET)
 
     def test_keyakinan_rendah_pada_apd_diabaikan(self):
         dets = [Detection("person", 0.9, PERSON_BOX), Detection("gloves", 0.3, apd_box("gloves"))]
         ev = evaluate(dets, make_profile(("gloves", "wajib")))
-        self.assertEqual(ev.items[0].state, ItemState.UNCERTAIN)
+        self.assertEqual(ev.items[0].state, ItemState.NOT_MET)
 
     def test_bukti_yang_dipakai_dicatat_dan_yang_diabaikan_tidak(self):
         x1, y1, x2, y2 = PERSON_BOX
@@ -93,7 +124,7 @@ class EvaluatorTests(unittest.TestCase):
         orang = Detection("person", 0.9, PERSON_BOX)
         terpasang = [orang, Detection("gloves", 0.40, apd_box("gloves"))]
         tidak_dipakai = [orang, Detection("no_gloves", 0.40, apd_box("gloves"))]
-        self.assertEqual(evaluate(terpasang, profil).items[0].state, ItemState.UNCERTAIN)       # perlu >= 0,5
+        self.assertEqual(evaluate(terpasang, profil).items[0].state, ItemState.NOT_MET)        # < 0,5 -> tidak terdeteksi
         self.assertEqual(evaluate(tidak_dipakai, profil).items[0].state, ItemState.NOT_MET)     # cukup >= 0,35
 
     def test_roi_membuang_deteksi_di_luar_area_pemeriksaan(self):
@@ -106,9 +137,17 @@ class EvaluatorTests(unittest.TestCase):
     def test_alias_nama_kelas_dataset(self):
         self.assertEqual(canonical_label("Safety Shoe"), "boots")
         self.assertEqual(canonical_label("Hardhat"), "helmet")
+        self.assertEqual(canonical_label("hat"), "helmet")
         self.assertEqual(canonical_label("no-goggle"), "no_goggle")
         self.assertEqual(canonical_label("Person"), "person")
         self.assertIsNone(canonical_label("none"))
+
+    def test_conf_pos_items_override_ambang_per_kelas(self):
+        profil = make_profile(("vest", "wajib"))
+        dets = [Detection("person", 0.9, PERSON_BOX), Detection("vest", 0.7, apd_box("vest"))]
+        self.assertEqual(evaluate(dets, profil).items[0].state, ItemState.MET)   # >= 0,5 bawaan
+        ev = evaluate(dets, profil, conf_pos_items={"vest": 0.8})
+        self.assertEqual(ev.items[0].state, ItemState.NOT_MET)                   # 0,7 < 0,8 -> tidak terdeteksi
 
 
 if __name__ == "__main__":

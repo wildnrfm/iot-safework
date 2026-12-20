@@ -45,7 +45,14 @@ def build_service(s: Settings) -> Service:
         else:
             source = Camera(s.camera_index, s.camera_width, s.camera_height, s.camera_backend)
             mode = "nyata"
-        detector = YoloDetector(s.weights, conf=s.conf)
+        det_kwargs = {"conf": s.conf}
+        if s.imgsz != 640:   # hanya kirim bila bukan bawaan agar mock detektor lama tetap kompatibel
+            det_kwargs["imgsz"] = s.imgsz
+        if s.person_weights:
+            det_kwargs["person_weights"] = s.person_weights
+        if s.person_imgsz != 640:
+            det_kwargs["person_imgsz"] = s.person_imgsz
+        detector = YoloDetector(s.weights, **det_kwargs)
 
     # Mode gambar statis tidak punya variasi antar-frame; konfirmasi 4 frame berturut-turut tidak perlu
     # dan bisa membuat semua APD tampak "belum stabil" saat inferensi pertama di CPU masih lambat.
@@ -58,6 +65,6 @@ def build_service(s: Settings) -> Service:
         hold_seconds=s.hold_seconds, absent_seconds=s.absent_seconds))
     runner = Runner(source, detector, profiles, checkpoint, indicator, history, RunnerConfig(
         target_fps=s.target_fps, conf_person=s.conf_person, conf_pos=s.conf_pos, conf_neg=s.conf_neg,
-        roi=s.roi, debug=s.debug, crop_to_roi=s.roi_crop))
+        conf_pos_items=s.conf_pos_items, roi=s.roi, debug=s.debug, crop_to_roi=s.roi_crop, mirror=s.mirror))
     return Service(runner, profiles, history, indicator, mode=mode,
                    admin_token=s.admin_token, retention_days=s.retention_days)

@@ -9,7 +9,9 @@ from .helpers import Driver, make_profile
 PROFIL = make_profile(("helmet", "wajib"), ("gloves", "wajib"))
 LENGKAP = scene(present=["helmet", "gloves"])
 TANPA_SARUNG = scene(present=["helmet"], absent=["gloves"])
-SARUNG_TAK_TERLIHAT = scene(present=["helmet"])
+# Tangan terpotong tepi kiri frame -> sarung tangan tidak terlihat jelas (bukan pelanggaran).
+SARUNG_TAK_TERLIHAT = scene(present=["helmet"], person=(0.0, 40.0, 280.0, 700.0))
+BOUNDS = (0.0, 0.0, 1280.0, 720.0)
 
 
 def driver(**cfg):
@@ -17,7 +19,7 @@ def driver(**cfg):
                               hold_seconds=6.0, absent_seconds=1.5)
     for k, v in cfg.items():
         setattr(config, k, v)
-    return Driver(Checkpoint(PROFIL, config))
+    return Driver(Checkpoint(PROFIL, config), view_bounds=BOUNDS)
 
 
 class CheckpointTests(unittest.TestCase):
@@ -80,6 +82,12 @@ class CheckpointTests(unittest.TestCase):
         d.feed_frames([TANPA_SARUNG, TANPA_SARUNG] + [SARUNG_TAK_TERLIHAT] * 40)   # hanya 2 suara pelanggaran
         self.assertEqual(d.results[0].status, Status.UNCERTAIN)
 
+    def test_alasan_kuning_saat_bukti_belum_cukup_adalah_belum_stabil(self):
+        d = driver()
+        snap = d.feed_frames([LENGKAP, TANPA_SARUNG, TANPA_SARUNG])   # 2 bukti < violation_votes (3)
+        sarung = next(i for i in snap.items if i.item == "gloves")
+        self.assertEqual((sarung.state.value, sarung.reason), ("tidak_dapat_dipastikan", "belum_stabil"))
+
     def test_pekerja_pergi_saat_diperiksa_tidak_menghasilkan_hasil(self):
         d = driver()
         d.feed(LENGKAP, 0.5)
@@ -96,6 +104,16 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(snap.phase, Phase.CHECKING)
         d.feed(LENGKAP, 1.5)
         self.assertEqual([r.status for r in d.results], [Status.INCOMPLETE, Status.COMPLETE])
+
+    def test_hasil_belum_lengkap_langsung_diperiksa_lagi_walau_sempat_tak_terdeteksi(self):
+        d = driver()
+        d.feed(TANPA_SARUNG, 1.5)                           # hasil merah (t=1.0), hold s/d t=7.0
+        d.feed(TANPA_SARUNG, 5.5)                           # t=1.5..6.9 masih ditahan
+        d.feed([], 0.4)                                     # hold habis, orang tidak terdeteksi beberapa frame
+        self.assertEqual(d.cp.phase, Phase.WAITING)
+        snap = d.feed(TANPA_SARUNG, 1.5)                    # terlihat lagi -> harus langsung diperiksa ulang
+        self.assertEqual(snap.phase, Phase.RESULT)
+        self.assertEqual(len(d.results), 2)
 
     def test_setelah_lengkap_pekerja_harus_pergi_sebelum_pemeriksaan_berikutnya(self):
         d = driver()

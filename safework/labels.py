@@ -39,7 +39,7 @@ ZONES = {
 # Periksa ulang pemetaan ini setiap kali menambah dataset baru.
 ALIASES = {
     "person": "person", "worker": "person",
-    "helmet": "helmet", "hardhat": "helmet", "hard_hat": "helmet", "safety_helmet": "helmet",
+    "helmet": "helmet", "hardhat": "helmet", "hard_hat": "helmet", "safety_helmet": "helmet", "hat": "helmet",
     "vest": "vest", "safety_vest": "vest", "reflective_vest": "vest",
     "gloves": "gloves", "glove": "gloves", "safety_gloves": "gloves",
     "boots": "boots", "boot": "boots", "safety_shoe": "boots", "safety_shoes": "boots", "shoes": "boots",

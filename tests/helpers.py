@@ -18,15 +18,16 @@ def make_result(status=Status.COMPLETE, missing=(), uncertain=(), pid="uji", nam
 class Driver:
     """Mengumpan Checkpoint dengan deteksi pada waktu simulasi (tanpa menunggu waktu nyata)."""
 
-    def __init__(self, checkpoint, step=0.1):
+    def __init__(self, checkpoint, step=0.1, view_bounds=None):
         self.cp = checkpoint
         self.step = step
         self.t = 0.0
         self.results = []
+        self.view_bounds = view_bounds
 
     def feed(self, detections, seconds):
         for _ in range(round(seconds / self.step)):
-            ev = evaluate(detections, self.cp.profile)
+            ev = evaluate(detections, self.cp.profile, view_bounds=self.view_bounds)
             self.cp.update(ev, self.t)
             result = self.cp.pop_finalized()
             if result is not None:
@@ -37,7 +38,7 @@ class Driver:
 
 def _feed_frames(self, frames):
     for detections in frames:
-        ev = evaluate(detections, self.cp.profile)
+        ev = evaluate(detections, self.cp.profile, view_bounds=self.view_bounds)
         self.cp.update(ev, self.t)
         result = self.cp.pop_finalized()
         if result is not None:

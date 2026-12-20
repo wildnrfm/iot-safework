@@ -1,9 +1,12 @@
 """Evaluator profil: ubah hasil deteksi satu frame menjadi status per APD.
 
-Prinsip (sesuai dokumen rancangan):
-  * Pelanggaran hanya dinyatakan bila ada BUKTI: kelas "tidak dipakai" (no_helmet, no_gloves, ...) terdeteksi.
-  * Bila APD maupun kelas "tidak dipakai"-nya tidak terlihat, hasilnya "tidak dapat dipastikan",
-    bukan pelanggaran.
+Prinsip:
+  * APD wajib yang tidak terdeteksi pada zona tubuh yang TERLIHAT (tidak terpotong tepi frame)
+    dianggap TIDAK TERPENUHI (pelanggaran).
+  * Bila zona tubuhnya tidak terlihat (mis. kepala terpotong di tepi atas frame), hasilnya
+    "tidak dapat dipastikan", bukan pelanggaran.
+  * Kelas "tidak dipakai" (no_helmet, no_gloves, ...) tetap dihitung sebagai bukti pelanggaran
+    bila model memilikinya.
   * Fungsi ini murni (tanpa kamera/model/jam) sehingga mudah diuji dengan data buatan.
 """
 from __future__ import annotations
@@ -25,6 +28,28 @@ def in_zone(det: Detection, person: Detection, item: str) -> bool:
     return (px1 - x_margin * w <= cx <= px2 + x_margin * w) and (py1 + y_min * h <= cy <= py1 + y_max * h)
 
 
+def zone_visible(person: Detection, item: str,
+                 view_bounds: Optional[tuple[float, float, float, float]]) -> bool:
+    """Apakah bagian tubuh untuk APD `item` terlihat utuh di dalam area pandang (tidak terpotong tepi frame)?
+
+    `view_bounds` = (x1, y1, x2, y2) area yang terlihat model dalam piksel (frame penuh atau ROI).
+    None = anggap semua zona tubuh terlihat.
+    """
+    if view_bounds is None:
+        return True
+    bx1, by1, bx2, by2 = view_bounds
+    px1, py1, px2, py2 = person.box
+    eps_x = max(2.0, 0.002 * max(0.0, bx2 - bx1))
+    eps_y = max(2.0, 0.002 * max(0.0, by2 - by1))
+    if item in ("helmet", "goggles", "mask") and py1 <= by1 + eps_y:   # kepala terpotong tepi atas
+        return False
+    if item == "boots" and py2 >= by2 - eps_y:                        # kaki terpotong tepi bawah
+        return False
+    if item in ("gloves", "vest") and (px1 <= bx1 + eps_x or px2 >= bx2 - eps_x):
+        return False                            # sisi tubuh terpotong tepi kiri/kanan
+    return True
+
+
 def filter_roi(detections: list[Detection], roi: Optional[tuple[float, float, float, float]],
                width: float, height: float) -> list[Detection]:
     """Buang deteksi yang pusatnya di luar area pemeriksaan (ROI = pecahan 0-1 dari lebar/tinggi frame).
@@ -37,7 +62,9 @@ def filter_roi(detections: list[Detection], roi: Optional[tuple[float, float, fl
 
 def _evaluate_item(rule: PpeRule, person: Detection, detections: list[Detection],
                    supported: Optional[set[str]], conf_pos: float,
-                   conf_neg: float) -> tuple[ItemResult, list[Detection]]:
+                   conf_neg: float,
+                   view_bounds: Optional[tuple[float, float, float, float]] = None
+                   ) -> tuple[ItemResult, list[Detection]]:
     """Mengembalikan status APD dan daftar deteksi yang dipakai sebagai bukti."""
     pos_label = rule.item
     neg_label = NEGATIVE_LABEL[rule.item]
@@ -54,12 +81,19 @@ def _evaluate_item(rule: PpeRule, person: Detection, detections: list[Detection]
         return ItemResult(rule.item, rule.requirement, ItemState.MET, "terlihat"), used
     if neg:
         return ItemResult(rule.item, rule.requirement, ItemState.NOT_MET, "kelas_tidak_dipakai_terdeteksi"), used
-    return ItemResult(rule.item, rule.requirement, ItemState.UNCERTAIN, "tidak_terlihat"), []
+    if not zone_visible(person, rule.item, view_bounds):
+        return ItemResult(rule.item, rule.requirement, ItemState.UNCERTAIN, "tidak_terlihat"), []
+    return ItemResult(rule.item, rule.requirement, ItemState.NOT_MET, "tidak_terdeteksi"), []
 
 
 def evaluate(detections: list[Detection], profile: Profile, *, supported: Optional[set[str]] = None,
-             conf_person: float = 0.5, conf_pos: float = 0.5, conf_neg: float = 0.35) -> FrameEvaluation:
-    """Evaluasi satu frame. `supported` = himpunan label kanonis yang bisa dihasilkan model (None = semua)."""
+             conf_person: float = 0.5, conf_pos: float = 0.5, conf_neg: float = 0.35,
+             conf_pos_items: Optional[dict[str, float]] = None,
+             view_bounds: Optional[tuple[float, float, float, float]] = None) -> FrameEvaluation:
+    """Evaluasi satu frame. `supported` = himpunan label kanonis yang bisa dihasilkan model (None = semua).
+    `conf_pos_items` = ambang `conf_pos` khusus per item, mis. {"vest": 0.94}.
+    `view_bounds` = area yang terlihat model (x1, y1, x2, y2) dalam piksel; dipakai untuk tahu apakah
+    zona tubuh terpotong tepi frame (None = anggap semua zona terlihat)."""
     persons = [d for d in detections if d.label == PERSON and d.conf >= conf_person]
     if not persons:
         return FrameEvaluation(person_found=False)
@@ -69,7 +103,8 @@ def evaluate(detections: list[Detection], profile: Profile, *, supported: Option
     for rule in profile.rules:
         if rule.requirement == Requirement.NOT_NEEDED:
             continue
-        item, evidence = _evaluate_item(rule, person, detections, supported, conf_pos, conf_neg)
+        threshold = (conf_pos_items or {}).get(rule.item, conf_pos)
+        item, evidence = _evaluate_item(rule, person, detections, supported, threshold, conf_neg, view_bounds)
         items.append(item)
         used.extend(evidence)
     return FrameEvaluation(person_found=True, items=tuple(items), person_box=person.box, used=tuple(used))
