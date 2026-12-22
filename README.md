@@ -5,7 +5,7 @@ Hasil aplikasi adalah pengingat bagi pekerja, bukan pengganti penilaian risiko, 
 
 ## Status
 
-- 113 unit test lulus.
+- 118 unit test lulus.
 - Pola indikator: **Hijau** = LED hijau + 1× beep pendek (0,2 dtk); **Kuning** = LED kuning tanpa bunyi; **Merah** = LED merah + beep panjang 3 dtk setelah hasil dikonfirmasi; **FAULT** = LED kuning berkedip tanpa bunyi. Di dashboard, suara mengikuti tombol **Suara**.
 - Mode simulasi `--fake` lulus untuk dashboard, stream MJPEG, profil, dan riwayat SQLite.
 - Mode uji gambar `--image PATH` dan `scripts/uji_gambar.py` berjalan tanpa kamera; status tetap mengikuti bukti deteksi model (bukan dipaksa Hijau).
@@ -55,7 +55,7 @@ safework testiot    # cek koneksi ESP32 saja (tanpa kamera & model)
 
 Tanpa aktivasi venv, pakai `.\.venv\Scripts\safework.exe` dengan subcommand yang sama.
 
-- `safework` memakai setelan yang sudah diuji: model 6 kelas + model orang, `--imgsz 640 --person-imgsz 480`, kamera 0, `--mirror`, serta timing untuk CPU lambat (`--confirm-frames 2 --violation-votes 2 --window-frames 6 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`). Bila profil aktif mewajibkan `mask` (mis. Penyemprot Pestisida), `safework` otomatis memakai `--imgsz 960` agar masker terdeteksi; bila berganti ke profil tersebut saat aplikasi sudah berjalan, jalankan ulang atau kirim `--imgsz 960`. Bila model 6 kelas atau model orangnya tidak ditemukan, dipakai model bawaan. Bila ESP32 tidak terdeteksi, aplikasi tetap jalan tanpa IoT dan menampilkan peringatan.
+- `safework` memakai setelan yang sudah diuji: model 6 kelas + model orang, `--imgsz 640 --person-imgsz 480`, kamera 0, `--mirror`, serta timing untuk CPU lambat (`--confirm-frames 2 --violation-votes 2 --window-seconds 5 --violation-seconds 3 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`). Bila profil aktif mewajibkan `mask` (mis. Penyemprot Pestisida), `safework` otomatis memakai `--imgsz 960` agar masker terdeteksi; bila berganti ke profil tersebut saat aplikasi sudah berjalan, jalankan ulang atau kirim `--imgsz 960`. Bila model 6 kelas atau model orangnya tidak ditemukan, dipakai model bawaan. Bila ESP32 tidak terdeteksi, aplikasi tetap jalan tanpa IoT dan menampilkan peringatan.
 - `safework noiot` tidak mencari ESP32. Alias: `safework !iot` atau `safework tanpa-iot`.
 - `safework testiot` hanya menguji port serial; alias `safework test iot`. Contoh: `safework testiot --serial COM5`. Hentikan aplikasi dulu karena satu port serial tidak bisa dibuka dua program. Untuk uji lampu/buzzer lengkap (GREEN/YELLOW/RED/TEST), pakai `python scripts\test_iot.py`.
 - Opsi lanjutan tetap bisa ditambahkan dan menimpa bawaan, mis. `safework --debug`, `safework noiot --camera 1`, `safework --imgsz 960`. Daftar semua opsi: `safework --help-lengkap`.
@@ -94,8 +94,9 @@ Opsi yang berguna:
 --conf-pos-item mask=0.25  ambang APD terpasang khusus per item (boleh diulang)
 --fps 10                   tetapkan target pemrosesan
 --confirm-frames 2         jumlah frame berturut-turut APD dianggap terpenuhi (bawaan 4)
---violation-votes 3        jumlah bukti pelanggaran dalam jendela (bawaan 3)
---window-frames 10         ukuran jendela voting pelanggaran (bawaan 10)
+--violation-votes 3        jumlah bukti pelanggaran minimum dalam jendela waktu (bawaan 3)
+--window-seconds 5         umur maksimum bukti APD terlihat sebelum kedaluwarsa, detik (bawaan 4.0)
+--violation-seconds 3      lama bukti pelanggaran berkelanjutan sebelum Belum lengkap, detik (bawaan 1.0)
 --check-seconds 12         batas waktu satu pemeriksaan (bawaan 3.0)
 --min-check-seconds 0.5    waktu minimum sebelum hasil pasti keluar (bawaan 1.0)
 --hold-seconds 10          lama hasil ditahan di layar dan lampu (bawaan 6.0)
@@ -104,9 +105,10 @@ Opsi yang berguna:
 
 Di komputer tanpa GPU (dua model ±1 fps), waktu bawaan pos cek terlalu ketat: perbesar
 `--check-seconds` dan `--absent-seconds`, kecilkan `--confirm-frames`/`--violation-votes`, misalnya
-`--confirm-frames 2 --violation-votes 2 --window-frames 6 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`.
-Dengan setelan itu lampu menyala ±2–3 detik setelah pekerja terlihat (2 evaluasi model). Selama
-pemeriksaan ulang otomatis setelah hasil belum lengkap, lampu tetap menyala sampai hasil baru keluar.
+`--confirm-frames 2 --violation-votes 2 --window-seconds 5 --violation-seconds 3 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`
+(ini juga setelan bawaan `safework`). Dengan setelan itu lampu menyala ±2–3 detik setelah pekerja terlihat
+(2 evaluasi model). Selama pemeriksaan ulang otomatis setelah hasil belum lengkap, lampu tetap menyala
+sampai hasil baru keluar.
 Pratinjau video di dashboard dipisah dari loop inferensi: video tetap mengalir pada `--fps`
 (bawaan 10 fps) walau inferensi CPU hanya beberapa evaluasi per detik; chip FPS menampilkan
 `fps` video dan `AI` (fps inferensi). Untuk mempercepat inferensi, turunkan `--person-imgsz`
@@ -158,7 +160,7 @@ Kamera -> YOLO -> Evaluasi profil -> State checkpoint -> Lampu/buzzer -> Dashboa
 - Orang terbesar dalam ROI dipilih sebagai subjek pemeriksaan.
 - APD wajib yang tidak terdeteksi pada zona tubuh yang terlihat dianggap tidak terpenuhi (Merah); zona tubuh yang terpotong tepi frame (mis. kepala atau kaki di luar gambar) dinilai tidak dapat dipastikan (Kuning). APD opsional tidak memengaruhi status akhir.
 - Kelas `no_*` (bila model memilikinya) juga dihitung sebagai bukti pelanggaran.
-- Bukti pelanggaran memerlukan voting dalam beberapa frame sebelum menghasilkan "Belum lengkap".
+- Konfirmasi APD diingat sementara selama `--window-seconds` agar satu miss singkat tidak langsung menghapus bukti; bukti lama kedaluwarsa sehingga tidak bisa membuat Hijau. Pelanggaran memerlukan bukti negatif berkelanjutan (`--violation-seconds` dan `--violation-votes`) sebelum menghasilkan "Belum lengkap"; bila bukti bergantian sampai batas waktu, hasilnya Kuning (bukan Hijau).
 - Kamera terputus lebih dari 3 detik menghasilkan kondisi aman `FAULT`.
 - ESP32 berhenti menerima heartbeat lebih dari 5 detik lalu masuk kondisi aman sendiri.
 

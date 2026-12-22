@@ -26,7 +26,7 @@ Pekerja (berdiri 1,5 - 2 m dari kamera)
  Webcam 1080p/2K ---+
                     +--- USB Hub ==== 1 Kabel USB ===> 1. Ambil frame kamera
  ESP32 -------------+     (dua arah)                   2. Deteksi APD (YOLO11n v2, 14 kelas)
-   |                                                   3. Aturan profil + voting beberapa frame
+   |                                                   3. Aturan profil + bukti berbasis waktu
    +--> 3 LED + Buzzer                                 4. Status: hijau / kuning / merah / FAULT
                                                        5. Dashboard web, riwayat SQLite, & serial ESP32
 ```
@@ -269,6 +269,7 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 | Kamera hitam atau salah pilih kamera | Konflik backend `dshow`, indeks tertukar, atau dipakai aplikasi lain | Gunakan backend bawaan `auto`/`msmf` (hindari `--camera-backend dshow`), ubah `--camera 0` ke `--camera 1`, tutup Zoom/Camera |
 | FPS rendah (`< 5.0`) | Resolusi 2K/1080p berat di CPU | Turunkan ke `--width 1280 --height 720` atau `--fps 10`, dan tutup aplikasi lain |
 | APD terpasang lengkap tapi terus **Kuning** | Confidence model `< 0.50` | Cek angka pada kotak `--debug`; jika stabil di `0.35–0.49`, jalankan dengan `--conf-pos 0.35` |
+| APD lengkap tapi status sempat berganti-ganti | Deteksi model meleset sesaat karena gerakan/pencahayaan; konfirmasi ditahan sebentar (`--window-seconds`) dan pelanggaran butuh bukti berkelanjutan (`--violation-seconds`) | Pastikan seluruh tubuh masuk frame dan berdiri diam 3–4 detik; cek `--debug`; bila sering, perbaiki ambang/resolusi atau latih ulang model |
 | APD dilepas tapi **Kuning** terus (tidak **Merah**) | Bagian tubuh untuk APD itu terpotong tepi frame (mis. kepala/kaki di luar gambar) atau model tidak mendukung kelasnya | Pastikan seluruh tubuh dari kepala sampai kaki masuk frame; cek `alasan=tidak terlihat` pada keluaran `uji_gambar.py` |
 | Kotak tipis abu-abu padahal confidence tinggi | Deteksi jatuh di luar zona tubuh | Sesuaikan koordinat `ZONES` di [safework/labels.py](../safework/labels.py#L29-L36) |
 | Benda palsu memicu **Hijau Palsu** | Bias/keterbatasan dataset latih | Naikkan `--conf-pos 0.6`, atau tambah foto alat peraga lokal & latih ulang ([Bagian 7](#7-pelatihan-ulang-model-opsional)) |
@@ -285,7 +286,7 @@ Perintah singkat `safework` memakai model 6 kelas `runs/ppe6class-s-gpu/weights/
 ### Kapan Perlu Melatih Ulang?
 Hanya jika setelah menyetel `--conf-pos` / `--conf-neg` / `ZONES`, hasil **Tahap 3** di kamera asli masih belum memenuhi patokan (misalnya sering hijau palsu pada sepatu kets/kacamata baca, atau kelas seperti `no_goggle` jarang terdeteksi di pencahayaan pos).
 
-*Catatan baseline (`ppe-v1` pada 200 gambar validasi Construction-PPE):* recall kelas positif tinggi (`0,67–0,95`), sedangkan recall `no_*` berkisar `0,56–0,65` dan `no_goggle` hanya `0,27`. Karena itulah [safework/checkpoint.py](../safework/checkpoint.py) memakai voting untuk pelanggaran, bukan menuntut deteksi `no_*` berturut-turut.
+*Catatan baseline (`ppe-v1` pada 200 gambar validasi Construction-PPE):* recall kelas positif tinggi (`0,67–0,95`), sedangkan recall `no_*` berkisar `0,56–0,65` dan `no_goggle` hanya `0,27`. Karena itulah [safework/checkpoint.py](../safework/checkpoint.py) memakai bukti pelanggaran berkelanjutan berbasis waktu, bukan menuntut deteksi `no_*` berturut-turut.
 
 ### Prosedur Tambah Foto Lokal & Fine-Tune
 

@@ -80,7 +80,8 @@ def _arg_default(args: list[str]) -> list[str]:
     defaults = [
         "--camera", "0", "--mirror",
         "--imgsz", imgsz, "--person-imgsz", "480",
-        "--confirm-frames", "2", "--violation-votes", "2", "--window-frames", "6",
+        "--confirm-frames", "2", "--violation-votes", "2",
+        "--window-seconds", "5", "--violation-seconds", "3",
         "--check-seconds", "8", "--min-check-seconds", "0.2",
         "--hold-seconds", "6", "--absent-seconds", "5",
     ]

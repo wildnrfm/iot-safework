@@ -56,12 +56,13 @@ class ModeGambarTests(unittest.TestCase):
             Settings.from_args(["--fake", "--image", "contoh.png"])
 
     def test_argumen_waktu_checkpoint_diteruskan(self):
-        s = Settings.from_args(["--confirm-frames", "2", "--violation-votes", "2", "--window-frames", "6",
+        s = Settings.from_args(["--confirm-frames", "2", "--violation-votes", "2",
+                                "--window-seconds", "6", "--violation-seconds", "2",
                                 "--check-seconds", "12", "--min-check-seconds", "0.5",
                                 "--hold-seconds", "10", "--absent-seconds", "6"])
-        self.assertEqual((s.confirm_frames, s.violation_votes, s.window_frames, s.check_seconds,
-                          s.min_check_seconds, s.hold_seconds, s.absent_seconds),
-                         (2, 2, 6, 12.0, 0.5, 10.0, 6.0))
+        self.assertEqual((s.confirm_frames, s.violation_votes, s.window_seconds, s.violation_seconds,
+                          s.check_seconds, s.min_check_seconds, s.hold_seconds, s.absent_seconds),
+                         (2, 2, 6.0, 2.0, 12.0, 0.5, 10.0, 6.0))
 
     def test_imgsz_dan_person_weights_diteruskan_ke_detektor(self):
         with tempfile.TemporaryDirectory() as td:
@@ -99,11 +100,13 @@ class ModeGambarTests(unittest.TestCase):
 
             with mock.patch("safework.detectors.YoloDetector", Detector):
                 svc = build_service(Settings(
-                    image=str(path), data_dir=td, confirm_frames=2, violation_votes=3, window_frames=10,
+                    image=str(path), data_dir=td, confirm_frames=2, violation_votes=3,
+                    window_seconds=4.0, violation_seconds=1.0,
                     check_seconds=0.5, min_check_seconds=0.2, hold_seconds=0.3, target_fps=40))
             self.assertEqual(svc.mode, "gambar")
             self.assertIsInstance(svc.runner.source, ImageSource)
             self.assertEqual(svc.runner.checkpoint.cfg.confirm_frames, 1)   # gambar statis tidak perlu 4 frame
+            self.assertEqual(svc.runner.checkpoint.cfg.violation_seconds, 0.0)
             svc.start()
             try:
                 self.assertTrue(wait_for(lambda: len(svc.history.recent()) >= 1, timeout=5))
@@ -132,7 +135,8 @@ class ModeGambarTests(unittest.TestCase):
 
             with mock.patch("safework.detectors.YoloDetector", Detector):
                 svc = build_service(Settings(
-                    image=str(path), data_dir=td, confirm_frames=2, violation_votes=3, window_frames=10,
+                    image=str(path), data_dir=td, confirm_frames=2, violation_votes=3,
+                    window_seconds=4.0, violation_seconds=1.0,
                     check_seconds=0.5, min_check_seconds=0.2, hold_seconds=0.3, target_fps=40))
             self.assertEqual(svc.runner.checkpoint.cfg.violation_votes, 1)
             svc.start()

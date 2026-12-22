@@ -2,7 +2,7 @@ import unittest
 
 from safework.checkpoint import Checkpoint, CheckpointConfig
 from safework.fakes import scene
-from safework.schemas import Phase, Status
+from safework.schemas import ItemState, Phase, Status
 
 from .helpers import Driver, make_profile
 
@@ -152,6 +152,106 @@ class CheckpointTests(unittest.TestCase):
         d = Driver(cp)
         d.feed(scene(present=[]), 1.0)
         self.assertEqual(d.results[0].status, Status.COMPLETE)
+
+    # ------------------------------------------------------------------ bukti berbasis waktu
+    def _driver_realistis(self, profile, **overrides):
+        values = dict(confirm_frames=2, violation_votes=2, window_seconds=5.0, violation_seconds=3.0,
+                      check_seconds=8.0, min_check_seconds=0.2, hold_seconds=6.0, absent_seconds=5.0)
+        values.update(overrides)
+        return Driver(Checkpoint(profile, CheckpointConfig(**values)), step=0.5, view_bounds=BOUNDS)
+
+    def test_apd_bergantian_tetap_lengkap_tanpa_merah_awal(self):
+        profil = make_profile(("helmet", "wajib"), ("boots", "wajib"))
+        d = self._driver_realistis(profil)
+        # Sepatu sudah terkonfirmasi, helm belum terlihat: dua bukti negatif helm belum cukup untuk Merah.
+        d.feed_frames([scene(present=["boots"]), scene(present=["boots"])])
+        self.assertEqual(d.results, [])
+        self.assertEqual(d.cp.phase, Phase.CHECKING)
+        helm = next(i for i in d.cp.snapshot(d.t).items if i.item == "helmet")
+        self.assertEqual(helm.state, ItemState.UNCERTAIN)
+
+        # Helm muncul dua kali sementara sepatu sesaat tidak terdeteksi.
+        snap = d.feed_frames([scene(present=["helmet"]), scene(present=["helmet"])])
+        self.assertEqual([r.status for r in d.results], [Status.COMPLETE])
+        self.assertEqual(snap.phase, Phase.RESULT)
+        self.assertTrue(all(i.state == ItemState.MET for i in snap.items))
+
+    def test_apd_dilepas_setelah_terkonfirmasi_dicabut_sebelum_hijau(self):
+        profil = make_profile(("helmet", "wajib"), ("boots", "wajib"))
+        d = self._driver_realistis(profil, violation_seconds=1.0, min_check_seconds=2.0)
+        snap = d.feed_frames([
+            scene(present=["helmet", "boots"]),
+            scene(present=["helmet", "boots"]),   # helm & sepatu terkonfirmasi
+            scene(present=["boots"]),              # helm lepas 0,5 dtk: bukti belum dicabut
+            scene(present=["boots"]),
+        ])
+        self.assertEqual(d.results, [])
+        helm = next(i for i in snap.items if i.item == "helmet")
+        self.assertEqual(helm.state, ItemState.MET)   # satu-dua miss singkat belum menghapus bukti
+
+        d.feed_frames([scene(present=["boots"])])     # bukti negatif helm mencapai 1 detik
+        self.assertEqual([r.status for r in d.results], [Status.INCOMPLETE])
+        self.assertIn("helmet", d.results[0].missing)
+
+    def test_bukti_lama_kedaluwarsa_tidak_menjadi_hijau(self):
+        profil = make_profile(("helmet", "wajib"), ("boots", "wajib"))
+        d = self._driver_realistis(profil, violation_votes=10, window_seconds=1.5,
+                                   violation_seconds=1.0, check_seconds=4.0)
+        d.feed_frames([
+            scene(present=["helmet"]), scene(present=["helmet"]),
+            scene(present=[]), scene(present=[]), scene(present=[]), scene(present=[]),
+            scene(present=["boots"]), scene(present=["boots"]), scene(present=["boots"]),
+        ])
+        self.assertEqual(len(d.results), 1)
+        self.assertEqual(d.results[0].status, Status.UNCERTAIN)
+        helm = next(i for i in d.results[0].items if i.item == "helmet")
+        self.assertNotEqual(helm.state, ItemState.MET)
+
+    def test_zona_terpotong_setelah_konfirmasi_tidak_menjadi_hijau(self):
+        profil = make_profile(("helmet", "wajib"), ("boots", "wajib"))
+        d = self._driver_realistis(profil, violation_seconds=1.0, check_seconds=2.5,
+                                   min_check_seconds=1.0)
+        kepala_terpotong = (500.0, 0.0, 780.0, 660.0)   # menempel tepi atas frame
+        d.feed_frames([
+            scene(present=["helmet", "boots"]),
+            scene(present=["helmet", "boots"]),
+            scene(present=["boots"], person=kepala_terpotong),
+            scene(present=["boots"], person=kepala_terpotong),
+            scene(present=["boots"], person=kepala_terpotong),
+            scene(present=["boots"], person=kepala_terpotong),
+        ])
+        self.assertEqual([r.status for r in d.results], [Status.UNCERTAIN])
+        helm = next(i for i in d.results[0].items if i.item == "helmet")
+        self.assertEqual(helm.state, ItemState.UNCERTAIN)
+        self.assertIn("helmet", d.results[0].uncertain)
+
+    def test_bukti_negatif_berkelanjutan_tertutup_zona_terpotong_menjadi_kuning(self):
+        # Regresi: helm sempat terbukti tidak dipakai (zona terlihat) cukup lama untuk jadi
+        # pelanggaran berkelanjutan, lalu frame berikutnya memotong zona kepala. Bukti negatif
+        # lama tidak boleh "mengunci" Merah; frame terbaru yang tidak dapat dipastikan harus
+        # meng-override menjadi Kuning/tidak_dapat_dipastikan (bukan Merah).
+        profil = make_profile(("helmet", "wajib"), ("boots", "wajib"))
+        kepala_terpotong = (500.0, 0.0, 780.0, 660.0)   # kepala di tepi atas, sepatu masih terlihat
+        d = Driver(
+            Checkpoint(profil, CheckpointConfig(confirm_frames=2, violation_votes=2, window_seconds=5.0,
+                                                violation_seconds=1.0, check_seconds=4.0,
+                                                min_check_seconds=2.0, hold_seconds=6.0, absent_seconds=5.0)),
+            step=0.5, view_bounds=BOUNDS)
+        # Dua+ frame bukti negatif helm pada zona yang terlihat: pelanggaran berkelanjutan.
+        d.feed(scene(present=["boots"], absent=["helmet"]), 1.5)   # t=0.0,0.5,1.0 (span 1.0 dtk)
+        self.assertEqual(d.results, [])  # belum difinalisasi (min_check_seconds=2.0)
+        helm = next(i for i in d.cp.snapshot(d.t).items if i.item == "helmet")
+        self.assertEqual((helm.state, helm.reason), (ItemState.NOT_MET, "kelas_tidak_dipakai_terdeteksi"))
+
+        # Zona kepala kemudian terpotong: status terbaru harus Kuning, bukan Merah.
+        snap = d.feed(scene(present=["boots"], person=kepala_terpotong), 3.0)
+        self.assertEqual([r.status for r in d.results], [Status.UNCERTAIN])
+        self.assertEqual(snap.phase, Phase.RESULT)
+        helm = next(i for i in d.results[0].items if i.item == "helmet")
+        self.assertEqual(helm.state, ItemState.UNCERTAIN)
+        self.assertEqual(helm.reason, "tidak_terlihat")
+        self.assertNotIn("helmet", d.results[0].missing)
+        self.assertIn("helmet", d.results[0].uncertain)
 
 
 if __name__ == "__main__":

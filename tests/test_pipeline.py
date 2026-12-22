@@ -50,8 +50,8 @@ def build(source, detector_factory, runner_cfg=None):
     history = HistoryStore(":memory:")
     virtual = VirtualIndicator()
     indicator = MultiIndicator([virtual])
-    cfg = CheckpointConfig(confirm_frames=2, check_seconds=0.6, min_check_seconds=0.2, hold_seconds=0.4,
-                           absent_seconds=0.3)
+    cfg = CheckpointConfig(confirm_frames=2, violation_seconds=0.2, check_seconds=0.6,
+                           min_check_seconds=0.2, hold_seconds=0.4, absent_seconds=0.3)
     cp = Checkpoint(profiles.active(), cfg)
     runner = Runner(source, detector_factory(profiles), profiles, cp, indicator, history,
                     runner_cfg or RunnerConfig(target_fps=40, fault_after_seconds=0.3))

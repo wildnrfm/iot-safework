@@ -38,7 +38,8 @@ class Settings:
     retention_days: int = 30               # masa simpan riwayat; 0 = tidak dihapus otomatis
     confirm_frames: int = 4
     violation_votes: int = 3
-    window_frames: int = 10
+    window_seconds: float = 4.0
+    violation_seconds: float = 1.0
     check_seconds: float = 3.0
     min_check_seconds: float = 1.0
     hold_seconds: float = 6.0
@@ -68,11 +69,13 @@ class Settings:
         p.add_argument("--port", type=int, default=d.port)
         p.add_argument("--fps", type=float, default=d.target_fps, help="target FPS pemrosesan")
         p.add_argument("--confirm-frames", type=int, default=d.confirm_frames,
-                       help="jumlah evaluasi berturut-turut APD terlihat sebelum dianggap terpenuhi (default 4)")
+                       help="jumlah evaluasi berturut-turut APD terlihat sebelum dikonfirmasi (default 4)")
         p.add_argument("--violation-votes", type=int, default=d.violation_votes,
-                       help="jumlah bukti pelanggaran dalam jendela sebelum Belum lengkap (default 3)")
-        p.add_argument("--window-frames", type=int, default=d.window_frames,
-                       help="ukuran jendela evaluasi untuk voting pelanggaran (default 10)")
+                       help="jumlah bukti pelanggaran minimum sebelum Belum lengkap (default 3)")
+        p.add_argument("--window-seconds", type=float, default=d.window_seconds,
+                       help="umur maksimum bukti APD terlihat sebelum kedaluwarsa, detik (default 4.0)")
+        p.add_argument("--violation-seconds", type=float, default=d.violation_seconds,
+                       help="lama bukti pelanggaran berkelanjutan sebelum Belum lengkap, detik (default 1.0)")
         p.add_argument("--check-seconds", type=float, default=d.check_seconds,
                        help="batas waktu satu pemeriksaan sebelum hasil diputuskan (default 3.0)")
         p.add_argument("--min-check-seconds", type=float, default=d.min_check_seconds,
@@ -134,7 +137,8 @@ class Settings:
             conf_pos_items=conf_pos_items, conf_neg=a.conf_neg,
             roi=roi, debug=a.debug, roi_crop=not a.no_roi_crop, mirror=a.mirror and not a.no_mirror,
             confirm_frames=a.confirm_frames, violation_votes=a.violation_votes,
-            window_frames=a.window_frames, check_seconds=a.check_seconds,
+            window_seconds=a.window_seconds, violation_seconds=a.violation_seconds,
+            check_seconds=a.check_seconds,
             min_check_seconds=a.min_check_seconds, hold_seconds=a.hold_seconds,
             absent_seconds=a.absent_seconds,
             admin_token=os.environ.get("SAFEWORK_ADMIN_TOKEN") or None,

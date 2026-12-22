@@ -55,12 +55,14 @@ def build_service(s: Settings) -> Service:
         detector = YoloDetector(s.weights, **det_kwargs)
 
     # Mode gambar statis tidak punya variasi antar-frame; satu evaluasi sudah mewakili seluruh bukti.
-    # confirm_frames=1 dan violation_votes=1 mencegah hasil "belum stabil" saat inferensi CPU lambat
-    # (batas waktu check_seconds bisa habis sebelum suara pelanggaran terkumpul).
+    # confirm_frames=1, violation_votes=1, dan violation_seconds=0 mencegah hasil "belum stabil"
+    # saat inferensi CPU lambat (batas waktu check_seconds bisa habis sebelum bukti terkumpul).
     image_mode = mode == "gambar"
     checkpoint = Checkpoint(profiles.active(), CheckpointConfig(
         confirm_frames=1 if image_mode else s.confirm_frames,
-        violation_votes=1 if image_mode else s.violation_votes, window_frames=s.window_frames,
+        violation_votes=1 if image_mode else s.violation_votes,
+        window_seconds=s.window_seconds,
+        violation_seconds=0.0 if image_mode else s.violation_seconds,
         check_seconds=min(s.check_seconds, 1.0) if image_mode else s.check_seconds,
         min_check_seconds=0.0 if image_mode else s.min_check_seconds,
         hold_seconds=s.hold_seconds, absent_seconds=s.absent_seconds))
