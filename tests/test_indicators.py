@@ -50,14 +50,22 @@ class MappingTests(unittest.TestCase):
             v.show_status(status)
             self.assertEqual(v.info()["lamp"], lamp)
 
-    def test_beep_hanya_saat_pindah_ke_merah(self):
+    def test_bunyi_saat_pindah_ke_hijau_atau_merah_saja(self):
         v = VirtualIndicator()
-        v.set_lamp(Lamp.RED)
-        v.set_lamp(Lamp.RED)
+        v.set_lamp(Lamp.GREEN)
+        v.set_lamp(Lamp.GREEN)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (1, "GREEN"))
+        v.set_lamp(Lamp.YELLOW)
+        v.set_lamp(Lamp.OFF)
         self.assertEqual(v.info()["beep_seq"], 1)
+        v.set_lamp(Lamp.RED)
+        v.set_lamp(Lamp.RED)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (2, "RED"))
         v.set_lamp(Lamp.OFF)
         v.set_lamp(Lamp.RED)
-        self.assertEqual(v.info()["beep_seq"], 2)
+        self.assertEqual(v.info()["beep_seq"], 3)
+        v.set_lamp(Lamp.GREEN)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (4, "GREEN"))
 
     def test_uji_menaikkan_penghitung_uji(self):
         v = VirtualIndicator()

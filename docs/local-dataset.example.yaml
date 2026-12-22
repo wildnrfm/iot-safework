@@ -1,19 +1,21 @@
 # Contoh dataset lokal (format Ultralytics YOLO). Salin, ubah path, lalu pakai sebagai data=... saat melatih.
-# Nama kelas harus cocok dengan label kanonis di safework/labels.py (atau tambahkan alias di sana).
+# Urutan 14 kelas ini sama dengan model v2, MODEL_NAMES di scripts/prelabel_gambar.py,
+# dan scripts/siapkan_dataset_v3.py. Jangan mengubah urutan tanpa melatih ulang model dari nol.
 path: data_local/dataset      # berisi images/train, images/val, labels/train, labels/val
 train: images/train
 val: images/val
 names:
-  0: person
-  1: helmet
+  0: helmet
+  1: gloves
   2: vest
-  3: gloves
-  4: boots
-  5: goggles
-  6: mask
-  7: no_helmet
-  8: no_vest        # ada di Construction-PPE versi November 2026; tetap tambah contoh lokal
-  9: no_gloves
-  10: no_boots
-  11: no_goggle
-  12: no_mask       # tidak ada di dataset publik yang dirujuk: buat dari foto lokal
+  3: boots
+  4: goggles
+  5: Person
+  6: no_helmet
+  7: no_goggle
+  8: no_gloves
+  9: no_boots
+  10: forklift     # ada di Construction-PPE; bukan item APD yang dinilai
+  11: no_vest
+  12: mask
+  13: no_mask      # tidak ada di dataset publik yang dirujuk: buat dari foto lokal

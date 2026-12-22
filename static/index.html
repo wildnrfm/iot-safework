@@ -194,6 +194,8 @@ select:focus { border-color: var(--yellow); }
 .item[data-state="terpenuhi"]              { border-left-color: var(--green); background: rgba(0,230,118,.06); }
 .item[data-state="tidak_terpenuhi"]        { border-left-color: var(--red); background: rgba(255,61,61,.08); }
 .item[data-state="tidak_dapat_dipastikan"] { border-left-color: var(--amber); background: rgba(255,170,0,.06); }
+.item[data-req="opsional"][data-state="tidak_terpenuhi"],
+.item[data-req="opsional"][data-state="tidak_dapat_dipastikan"] { border-left-color: var(--muted); background: #171717; }
 
 .apd-ico {
   width: 28px; height: 28px; border-radius: 5px;
@@ -205,6 +207,8 @@ select:focus { border-color: var(--yellow); }
 .item[data-state="terpenuhi"]              .apd-ico { color: var(--green); border-color: rgba(0,230,118,.45); }
 .item[data-state="tidak_terpenuhi"]        .apd-ico { color: var(--red); border-color: rgba(255,61,61,.45); }
 .item[data-state="tidak_dapat_dipastikan"] .apd-ico { color: var(--amber); border-color: rgba(255,170,0,.45); }
+.item[data-req="opsional"][data-state="tidak_terpenuhi"] .apd-ico,
+.item[data-req="opsional"][data-state="tidak_dapat_dipastikan"] .apd-ico { color: var(--dim); border-color: #2a2a2a; }
 
 .item-main { display: flex; flex-direction: column; min-width: 0; gap: .08rem; }
 .item .name { font-weight: 500; font-size: .86rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -220,6 +224,8 @@ select:focus { border-color: var(--yellow); }
 .item[data-state="terpenuhi"]              .state { color: var(--green); }
 .item[data-state="tidak_terpenuhi"]        .state { color: var(--red); }
 .item[data-state="tidak_dapat_dipastikan"] .state { color: var(--amber); }
+.item[data-req="opsional"][data-state="tidak_terpenuhi"] .state,
+.item[data-req="opsional"][data-state="tidak_dapat_dipastikan"] .state { color: var(--dim); }
 
 /* Summary & History */
 .summary-section {
@@ -426,9 +432,10 @@ const ITEM_MARK = {
 };
 function itemMark(i) {
   if (i.state === 'tidak_terpenuhi') {
+    const mark = i.requirement === 'opsional' ? '–' : '✕';
     return i.reason === 'kelas_tidak_dipakai_terdeteksi'
-      ? ['✕', 'Tidak dipakai']
-      : ['✕', 'Tidak terdeteksi'];
+      ? [mark, 'Tidak dipakai']
+      : [mark, 'Tidak terdeteksi'];
   }
   if (i.state === 'tidak_dapat_dipastikan') {
     return {
@@ -451,9 +458,9 @@ const APD_ICONS = {
 const apdIcon = item => APD_ICONS[item] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/></svg>';
 const LAMP_LABEL = { OFF:'mati', GREEN:'hijau', YELLOW:'kuning', RED:'merah', FAULT:'fault' };
 const app = {
-  sound:false, ctx:null, lastBeep:null, lastTest:null, lastItems:[],
+  sound:false, ctx:null, lastBeep:null, lastLamp:null, lastTest:null, lastItems:[],
   serverLamp:'OFF', testLamp:null, testTimers:[], pollTimer:null, polling:false, repoll:false,
-  profileSig:'', profilesData:null
+  profileSig:'', profilesData:null, beepOsc:null, beepGain:null, beepTimer:null
 };
 
 const toneOf = s => {
@@ -463,20 +470,39 @@ const toneOf = s => {
   return 'idle';
 };
 
-function beep(n, onSec = 0.20, gapSec = 0.15) {
-  if (!app.ctx) return;
-  const ctx = app.ctx, t0 = ctx.currentTime, step = onSec + gapSec;
-  for (let i = 0; i < n; i++) {
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.frequency.value = 880;
-    osc.connect(g); g.connect(ctx.destination);
-    const s = t0 + i * step, end = s + onSec;
-    g.gain.setValueAtTime(.0001, s);
-    g.gain.exponentialRampToValueAtTime(.25, s + .015);
-    g.gain.setValueAtTime(.25, Math.max(s + .02, end - .02));
-    g.gain.exponentialRampToValueAtTime(.0001, end);
-    osc.start(s); osc.stop(end + .01);
-  }
+function stopBeep() {
+  if (app.beepTimer) { clearTimeout(app.beepTimer); app.beepTimer = null; }
+  const osc = app.beepOsc, g = app.beepGain, ctx = app.ctx;
+  app.beepOsc = null; app.beepGain = null;
+  if (!osc || !g || !ctx) return;
+  const now = ctx.currentTime;
+  try {
+    g.gain.cancelScheduledValues(now);
+    g.gain.setTargetAtTime(0.0001, now, 0.01);
+  } catch {}
+  try { osc.stop(now + 0.05); } catch {}
+  setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch {} }, 100);
+}
+
+// Hijau = 1x beep pendek 200ms; Merah = beep panjang 3000ms; Kuning/FAULT = diam.
+function playBeep(sec) {
+  if (!app.ctx || sec <= 0) return;
+  stopBeep();
+  const ctx = app.ctx, s = ctx.currentTime, end = s + sec;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.frequency.value = 880;
+  osc.connect(g); g.connect(ctx.destination);
+  g.gain.setValueAtTime(.0001, s);
+  g.gain.exponentialRampToValueAtTime(.25, s + .015);
+  g.gain.setValueAtTime(.25, Math.max(s + .02, end - .02));
+  g.gain.exponentialRampToValueAtTime(.0001, end);
+  osc.start(s); osc.stop(end + .01);
+  app.beepOsc = osc; app.beepGain = g;
+  app.beepTimer = setTimeout(() => {
+    if (app.beepOsc === osc) { app.beepOsc = null; app.beepGain = null; }
+    app.beepTimer = null;
+    try { osc.disconnect(); g.disconnect(); } catch {}
+  }, Math.ceil(sec * 1000) + 80);
 }
 
 function setLamp(lamp) {
@@ -491,9 +517,10 @@ function clearTestAnim() {
 }
 
 // Urutan dan durasi disamakan dengan runTest() pada firmware ESP32:
-// GREEN 400ms -> YELLOW 400ms -> RED 650ms (dengan bip 250ms saat RED menyala).
+// GREEN 400ms -> YELLOW 400ms -> RED 650ms (bip singkat 250ms saat RED menyala).
 function runTestAnim() {
   clearTestAnim();
+  stopBeep();
   const step = (lamp, afterMs, cb) => app.testTimers.push(setTimeout(() => {
     app.testLamp = lamp;
     setLamp(lamp || app.serverLamp);
@@ -502,7 +529,7 @@ function runTestAnim() {
   app.testLamp = 'GREEN';
   setLamp('GREEN');
   step('YELLOW', 400);
-  step('RED', 800, () => { if (app.sound) beep(1, 0.25, 0); });
+  step('RED', 800, () => { if (app.sound) playBeep(0.25); });
   step(null, 1450);
 }
 
@@ -574,8 +601,14 @@ function render(s) {
   renderApdList(app.lastItems, s.profile);
 
   const ind = s.indicator||{};
+  const prevLamp = app.lastLamp;
   app.serverLamp = ind.lamp || 'OFF';
-  if (app.lastBeep!==null && ind.beep_seq!==app.lastBeep && app.sound) beep(3, 0.20, 0.15);
+  app.lastLamp = app.serverLamp;
+  if (prevLamp!==null && prevLamp!==app.lastLamp && app.lastLamp!=='RED' && !app.testLamp) stopBeep();
+  if (app.lastBeep!==null && ind.beep_seq!==app.lastBeep && app.sound) {
+    if (ind.beep_lamp==='GREEN') playBeep(0.20);
+    else if (ind.beep_lamp==='RED') playBeep(3.0);
+  }
   app.lastBeep = ind.beep_seq;
   const startTest = app.lastTest!==null && ind.test_seq!==app.lastTest;
   app.lastTest = ind.test_seq;
@@ -602,6 +635,8 @@ function render(s) {
 
 function renderOffline() {
   clearTestAnim();
+  stopBeep();
+  app.lastLamp = 'OFF';
   app.serverLamp = 'OFF';
   app.lastItems = [];
   $('#panel').dataset.tone = 'bad';
@@ -641,7 +676,7 @@ async function adminFetch(url, opts={}) {
   if (tok) h['X-Admin-Token'] = tok;
   let r = await fetch(url, {...opts, headers:h});
   if (r.status===401) {
-    const t = window.prompt('Token admin (lihat "Token admin untuk sesi ini" di terminal peluncur):');
+    const t = window.prompt('Token admin (sesuai SAFEWORK_ADMIN_TOKEN atau token yang dicetak peluncur):');
     if (!t) { sessionStorage.removeItem('adminToken'); return r; }
     sessionStorage.setItem('adminToken',t); h['X-Admin-Token']=t;
     r = await fetch(url, {...opts, headers:h});
@@ -792,6 +827,7 @@ function init() {
     app.sound = !app.sound;
     if (app.sound && !app.ctx) app.ctx = new (window.AudioContext||window.webkitAudioContext)();
     if (app.ctx?.state==='suspended') app.ctx.resume();
+    if (!app.sound) stopBeep();
     $('#sound').setAttribute('aria-pressed', String(app.sound));
     $('#sound').textContent = app.sound ? 'Suara ON' : 'Suara';
   });

@@ -12,6 +12,7 @@ import shutil
 from pathlib import Path
 
 from safework.detectors import YoloDetector
+from safework.sources import baca_gambar
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -22,12 +23,7 @@ MODEL_NAMES = [
     "no_vest", "mask", "no_mask",
 ]
 NAME2ID = {n.lower(): i for i, n in enumerate(MODEL_NAMES)}
-# normalize detector label to our model class id
-ALIASES = {
-    "person": 5, "helmet": 0, "gloves": 1, "vest": 2, "boots": 3, "goggles": 4,
-    "no_helmet": 6, "no_goggle": 7, "no_gloves": 8, "no_boots": 9, "forklift": 10,
-    "no_vest": 11, "mask": 12, "no_mask": 13,
-}
+ALIASES = NAME2ID
 
 
 def main(argv=None) -> int:
@@ -57,10 +53,9 @@ def main(argv=None) -> int:
     n = 0
     n_boxes = 0
     for img_path in images:
-        # detect
-        import cv2
-        frame = cv2.imread(str(img_path))
-        if frame is None:
+        try:
+            frame = baca_gambar(img_path)
+        except (OSError, ValueError):
             print(f"[skip] gagal baca: {img_path.name}")
             continue
         h, w = frame.shape[:2]

@@ -31,6 +31,15 @@ Pekerja (berdiri 1,5 - 2 m dari kamera)
                                                        5. Dashboard web, riwayat SQLite, & serial ESP32
 ```
 
+**Pola indikator (lampu + buzzer):**
+
+| Status | Lampu | Buzzer |
+| --- | --- | --- |
+| Hijau / Lengkap | LED hijau | 1× beep pendek (200 ms) |
+| Kuning / Tidak dapat dipastikan | LED kuning | Diam |
+| Merah / Belum lengkap | LED merah | Beep panjang 3 detik setelah hasil dikonfirmasi |
+| FAULT / mode aman | LED kuning berkedip | Diam |
+
 **Dua pengaman bawaan:**
 - **Kamera terputus > 3 detik** -> status `FAULT` (`CAM ERR`), ESP32 menyalakan kedip kuning.
 - **ESP32 tidak menerima heartbeat/perintah > 5 detik** -> ESP32 masuk mode aman sendiri (kedip kuning) agar lampu hijau lama tidak menyesatkan.
@@ -79,13 +88,21 @@ Modul Buzzer 3-kaki (active-LOW):
    .\.venv\Scripts\python.exe scripts\test_iot.py
    ```
    *(Opsi: `--port COM6` untuk menentukan port manual, atau `--interaktif` untuk mengetik perintah `PING`, `GREEN`, `YELLOW`, `RED`, `FAULT`, `TEST`, `OFF` satu per satu.)*
-3. Hasil benar: `PING -> PONG`, `GREEN` (`GPIO 27`), `YELLOW` (`GPIO 26`), `RED` (`GPIO 25` + buzzer 3x), `OFF`, dan `TEST` (hijau -> kuning -> merah + 1x bip) semua `[OK]`.
+3. Hasil benar: `PING -> PONG`, `GREEN` (`GPIO 27` + beep 1x), `YELLOW` (`GPIO 26`, diam), `RED` (`GPIO 25` + buzzer panjang 3 detik), `OFF`, dan `TEST` (hijau -> kuning -> merah + 1x bip singkat) semua `[OK]`.
 
 ---
 
 ## 3. Menyalakan Aplikasi (Tahap 1)
 
-Selalu jalankan dari root proyek (`c:\Users\wildnrfm\Downloads\safework\safework-ai`) menggunakan `.venv`. Pastikan Serial Monitor VS Code tetap tertutup.
+Selalu jalankan dari root proyek (folder yang memuat `pyproject.toml`) menggunakan `.venv`. Pastikan Serial Monitor VS Code tetap tertutup.
+
+**Cara tercepat (venv aktif):**
+
+```powershell
+safework            # kamera + web + IoT (ESP32 dicari otomatis)
+safework noiot      # kamera + web saja
+safework testiot    # cek koneksi ESP32 saja, tanpa kamera & model
+```
 
 ### Cara A: Perintah Langsung (Untuk Kalibrasi & Testing)
 
@@ -101,7 +118,7 @@ Selalu jalankan dari root proyek (`c:\Users\wildnrfm\Downloads\safework\safework
 
 ### Cara B: Peluncur Otomatis (Untuk Paket Siap Pakai)
 
-Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam beresolusi terbesar, mencari port COM ESP32, dan membuat token admin acak untuk sesi berjalan (dicetak di terminal sebagai `Token admin untuk sesi ini`):
+Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam beresolusi terbesar, mencari port COM ESP32, dan membuat token admin acak untuk sesi berjalan (dicetak di terminal sebagai `Token admin untuk sesi ini`). Peluncur ini berbeda dari perintah singkat `safework`: memakai model 14 kelas `runs/ppe-v2-ft1/weights/best.pt`, ROI bawaan `0.25,0,0.75,1`, tanpa mirror, dan mewajibkan ESP32 kecuali diberi `--tanpa-indikator`:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\jalankan.py --width 1280 --height 720 --debug
@@ -116,7 +133,10 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 ### Buka Dashboard, Mode Simulasi & Mematikan
 - **Buka dashboard**: akses **`http://127.0.0.1:8000`** di browser lalu tekan **`Ctrl + Shift + R`**.
 - **Cadangan demo tanpa kamera/ESP32/Ultralytics**: `.\.venv\Scripts\python.exe -m safework --fake`
-- **Uji gambar tanpa kamera**: .\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\foto.jpg" --debug --keluaran data_local\uji\hasil.jpg (satu berkas) atau .\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\folder-gambar" --keluaran data_local\uji\folder-hasil (satu folder; ringkasan per gambar, --keluaran = folder anotasi) - atau dashboard dengan .\.venv\Scripts\python.exe -m safework --image "C:\path\foto.jpg".
+- **Uji gambar tanpa kamera** (model bawaan 14 kelas; opsi model 6 kelas + model orang ada di README):
+  - satu berkas: `.\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\foto.jpg" --debug --keluaran data_local\uji\hasil.jpg`
+  - satu folder: `.\.venv\Scripts\python.exe scripts\uji_gambar.py "C:\path\folder-gambar" --keluaran data_local\uji\folder-hasil` (ringkasan per gambar; `--keluaran` = folder anotasi)
+  - dashboard: `.\.venv\Scripts\python.exe -m safework --image "C:\path\foto.jpg"`
 - **Mematikan aplikasi**: tekan `Ctrl + C` di PowerShell. Setelah `> 5` detik tanpa heartbeat, ESP32 menyalakan kedip kuning aman.
 
 ---
@@ -131,16 +151,18 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 | 2 | Status bar koneksi | Lihat bar di bawah video | Tertulis `LIVE`, `CAM OK`, `ESP32 COM6` (titik hijau menyala) | `[ ]` |
 | 3 | Kecepatan proses (FPS) | Lihat angka `fps` di kanan bawah video | Target ideal **>= 5.0 fps** *(di `1920x1080` CPU terukur ~2,8–2,9 fps; turunkan ke `1280x720` bila ingin lebih cepat)* | `[ ]` |
 | 4 | Urutan lampu fisik | Klik tombol **Uji** di kanan atas *(masukkan token jika diminta)* | LED **Hijau** (`GPIO 27`) -> **Kuning** (`GPIO 26`) -> **Merah** (`GPIO 25`) bergantian | `[ ]` |
-| 5 | Buzzer fisik | Klik tombol **Uji** di kanan atas | Buzzer (`GPIO 14`) berbunyi 1x saat LED merah menyala, lalu diam | `[ ]` |
-| 6 | Suara di browser | Klik tombol **Suara** (berubah menjadi **Suara ON**), lalu klik **Uji** | Speaker laptop ikut berbunyi bip | `[ ]` |
+| 5 | Buzzer fisik | Klik tombol **Uji** di kanan atas | Buzzer (`GPIO 14`) berbunyi 1x singkat (250 ms) saat LED merah menyala, lalu diam *(uji singkat; status merah normal berbunyi panjang 3 detik)* | `[ ]` |
+| 6 | Suara di browser | Klik tombol **Suara** (berubah menjadi **Suara ON**), lalu klik **Uji** | Speaker laptop ikut berbunyi bip singkat | `[ ]` |
 | 7 | Ganti profil | Ubah dropdown **Profil** | Daftar APD di panel kanan langsung berubah | `[ ]` |
 | 8 | Atur profil | Klik **Atur**, ubah/tambah profil, klik **Simpan & Aktifkan** | Profil tersimpan ke `data/profiles.json` dan langsung aktif | `[ ]` |
 | 9 | Ringkasan & CSV | Selesaikan minimal 1 pemeriksaan, cek panel kanan bawah | Angka **Ringkasan** & **Riwayat** bertambah; **Unduh CSV** mengunduh file | `[ ]` |
 
 ### Tahap 3 — Checklist Uji Deteksi APD & Alat Peraga
 
+> Checklist 3A/3B mengikuti profil bawaan aplikasi. Jika item wajib/opsional profil aktif di `data/profiles.json` sudah diubah lewat dashboard, sesuaikan skenario dengan aturan profil tersebut.
+
 **Aturan posisi & cara membaca overlay `--debug`:**
-- Berdiri **1,5 – 2 meter** di depan kamera; seluruh tubuh (kepala sampai kaki) masuk di dalam kotak garis kuning bertuliskan **`area pemeriksaan`**.
+- Berdiri **1,5 – 2 meter** di depan kamera dengan seluruh tubuh (kepala sampai kaki) terlihat. Jika memakai `--roi "0.25,0,0.75,1"` (Cara A atau peluncur otomatis), tubuh harus masuk kotak garis kuning **`area pemeriksaan`** yang tampil saat `--debug`; perintah singkat `safework` tanpa `--roi` memeriksa seluruh frame sehingga kotak kuning tersebut tidak muncul.
 - Pencahayaan cukup dari depan (hindari membelakangi jendela/lampu terang), latar diusahakan polos.
 - Tunggu **3–4 detik** di tiap pose sebelum mencatat hasil (`Hijau` = Lengkap, `Kuning` = Tidak dapat dipastikan, `Merah` = Belum lengkap).
 - **Kotak TEBAL berwarna** = deteksi dipakai sebagai bukti. **Kotak TIPIS abu-abu** = terdeteksi model tetapi diabaikan (confidence di bawah ambang atau di luar zona tubuh).
@@ -151,11 +173,11 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 
 | Skenario | Diharapkan | Hasil (H/K/M) | Catatan (`--debug`) | Status |
 | --- | --- | --- | --- | --- |
-| Pakai Helm + Rompi + Sepatu + Sarung tangan lengkap | **Hijau** + LED hijau | | | `[ ]` |
-| Lepas **Helm** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Rompi** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Sarung tangan** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Sepatu** (pakai sandal/nyeker) | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Pakai Helm + Rompi + Sepatu + Sarung tangan lengkap | **Hijau** + LED hijau + **1x beep pendek** | | | `[ ]` |
+| Lepas **Helm** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Rompi** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Sarung tangan** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Sepatu** (pakai sandal/nyeker) | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
 | Semua APD terpakai, badan miring 45° | Hijau atau Kuning | | | `[ ]` |
 | Tidak ada orang di frame | `Menunggu pekerja`, semua LED mati (**bukan Hijau**) | | | `[ ]` |
 
@@ -164,11 +186,11 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 
 | Skenario | Diharapkan | Hasil (H/K/M) | Catatan (`--debug`) | Status |
 | --- | --- | --- | --- | --- |
-| Pakai Masker + Sarung tangan + Kacamata + Sepatu lengkap | **Hijau** + LED hijau | | | `[ ]` |
-| Lepas **Masker** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Kacamata pelindung** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Sarung tangan** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
-| Lepas **Sepatu** saja | **Merah + buzzer 3x** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Pakai Masker + Sarung tangan + Kacamata + Sepatu lengkap | **Hijau** + LED hijau + **1x beep pendek** | | | `[ ]` |
+| Lepas **Masker** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Kacamata pelindung** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Sarung tangan** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
+| Lepas **Sepatu** saja | **Merah + buzzer panjang 3 detik** (atau Kuning, **bukan Hijau**) | | | `[ ]` |
 
 #### 3C. Uji Jebakan (Anti Hijau Palsu — Paling Kritis)
 Pastikan benda mirip APD **tidak membuat status menjadi Hijau** *(perhatian khusus pada `boots` karena kelas sepatu di dataset publik tercampur dengan sepatu umum)*:
@@ -250,15 +272,15 @@ Laptop <=== 1 Kabel USB === [ KOTAK PROYEK (~20 x 15 x 8 cm) ]
 | APD dilepas tapi **Kuning** terus (tidak **Merah**) | Bagian tubuh untuk APD itu terpotong tepi frame (mis. kepala/kaki di luar gambar) atau model tidak mendukung kelasnya | Pastikan seluruh tubuh dari kepala sampai kaki masuk frame; cek `alasan=tidak terlihat` pada keluaran `uji_gambar.py` |
 | Kotak tipis abu-abu padahal confidence tinggi | Deteksi jatuh di luar zona tubuh | Sesuaikan koordinat `ZONES` di [safework/labels.py](../safework/labels.py#L29-L36) |
 | Benda palsu memicu **Hijau Palsu** | Bias/keterbatasan dataset latih | Naikkan `--conf-pos 0.6`, atau tambah foto alat peraga lokal & latih ulang ([Bagian 7](#7-pelatihan-ulang-model-opsional)) |
-| Tidak bisa ganti/simpan profil atau klik **Uji** | Token admin belum dimasukkan | Isi `SAFEWORK_ADMIN_TOKEN` yang tercetak saat startup saat browser meminta token |
+| Tidak bisa ganti/simpan profil atau klik **Uji** | Token admin belum dimasukkan | Isi token yang ditetapkan lewat `SAFEWORK_ADMIN_TOKEN` (atau token acak yang dicetak `scripts/jalankan.py`) saat browser meminta token |
 
 ---
 
 ## 7. Pelatihan Ulang Model (Opsional)
 
-Model bawaan saat ini adalah `runs/ppe-v2-ft1/weights/best.pt` (**YOLO11n**, 14 kelas termasuk `mask` dan `no_mask`, hasil fine-tune dari baseline `ppe-v1` lewat [docs/notebooks/train_ppe_v2_colab.ipynb](notebooks/train_ppe_v2_colab.ipynb)).
+Model bawaan CLI (`python -m safework`) adalah `runs/ppe-v2-ft1/weights/best.pt` (**YOLO11n**, 14 kelas termasuk `mask` dan `no_mask`, hasil fine-tune dari baseline `ppe-v1` lewat [docs/notebooks/train_ppe_v2_colab.ipynb](notebooks/train_ppe_v2_colab.ipynb)).
 
-> Model APD lama (YOLOv5, 5 kelas) sudah dihapus dan tidak dipakai. Alasan dan aset lokal yang masih disimpan ada di [legacy-apd.md](legacy-apd.md).
+Perintah singkat `safework` memakai model 6 kelas `runs/ppe6class-s-gpu/weights/best.pt` (**YOLO11s**, kelas `hat`, `vest`, `gloves`, `mask`, `goggles`, `boots`) ditambah model orang `runs/ppe-v2-ft1/weights/best.pt`. Notebook pelatihan model 6 kelas: [docs/notebooks/train_ppe6class_colab.ipynb](notebooks/train_ppe6class_colab.ipynb). Bobot ini disimpan lokal di `runs/` dan tidak masuk Git.
 
 ### Kapan Perlu Melatih Ulang?
 Hanya jika setelah menyetel `--conf-pos` / `--conf-neg` / `ZONES`, hasil **Tahap 3** di kamera asli masih belum memenuhi patokan (misalnya sering hijau palsu pada sepatu kets/kacamata baca, atau kelas seperti `no_goggle` jarang terdeteksi di pencahayaan pos).
@@ -282,13 +304,16 @@ Hanya jika setelah menyetel `--conf-pos` / `--conf-neg` / `ZONES`, hasil **Tahap
    *(Tekan `SPASI` untuk simpan foto, `Q` untuk keluar.)* Minta persetujuan orang yang difoto dan hindari merekam wajah/identitas jika tidak diperlukan. Variasikan jarak (`1,5–2 m`), sudut, orang, dan pencahayaan. Pisahkan split validasi/uji berdasarkan orang atau sesi (bukan acak antar frame berurutan) supaya evaluasi tidak optimistis semu.
 
 3. **Anotasi dataset:**
-   Gunakan CVAT atau Label Studio mengikuti daftar 13 kelas pada [docs/local-dataset.example.yaml](local-dataset.example.yaml) (`person`, `helmet`, `vest`, `gloves`, `boots`, `goggles`, `mask`, `no_helmet`, `no_vest`, `no_gloves`, `no_boots`, `no_goggle`, `no_mask`).
+   Gunakan CVAT atau Label Studio mengikuti daftar 14 kelas dan urutan pada [docs/local-dataset.example.yaml](local-dataset.example.yaml) (`helmet`, `gloves`, `vest`, `boots`, `goggles`, `Person`, `no_helmet`, `no_goggle`, `no_gloves`, `no_boots`, `forklift`, `no_vest`, `mask`, `no_mask`). Urutan ID ini sama dengan model v2 dan `scripts/prelabel_gambar.py`.
+
+   - **Pre-label otomatis (opsional):** `scripts\prelabel_gambar.py FOLDER_GAMBAR --out data_local\datasets\NAMA` membuat label YOLO awal dari model bawaan; wajib dikoreksi manual.
+   - **Siapkan dataset dari sumber lokal/COCO:** `scripts\siapkan_dataset_v3.py --help` (sumber default Construction-PPE dan Cognisight ada di `data_local/eval`).
 
    > **Peringatan pencampuran dataset:** jangan langsung mencampur dataset tanpa label `no_*` ke dataset yang memiliki `no_*`, karena APD yang tidak dipakai pada gambar tanpa label akan dianggap latar belakang dan menekan deteksi `no_*`. Relabel terlebih dahulu atau lengkapi labelnya seperti pada notebook v2.
 
 4. **Latih ulang dari bobot v2 (`ppe-v2-ft1`):**
    - **Lewat Colab/Kaggle (disarankan):** buka [docs/notebooks/train_ppe_v2_colab.ipynb](notebooks/train_ppe_v2_colab.ipynb), ubah `RUN_TAG` untuk eksperimen baru, tambahkan sumber data lokal, lalu unduh `best.pt`.
-   - **Atau lewat CLI Ultralytics (fine-tune langsung ke 13 kelas lokal):**
+   - **Atau lewat CLI Ultralytics (fine-tune langsung ke 14 kelas lokal):**
      ```powershell
      Copy-Item docs\local-dataset.example.yaml docs\local-dataset.yaml
      yolo detect train data=docs/local-dataset.yaml model=runs/ppe-v2-ft1/weights/best.pt epochs=60 imgsz=640 project=runs name=ppe-v2-local

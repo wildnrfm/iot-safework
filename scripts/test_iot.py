@@ -62,11 +62,11 @@ def uji_otomatis(ser) -> int:
     """Jalankan urutan tes lengkap: PING -> GREEN -> YELLOW -> RED -> OFF -> TEST."""
     urutan = [
         ("PING", 0.3, "Cek koneksi serial (balasan PONG)"),
-        ("GREEN", 1.2, "LED Hijau (GPIO 27) menyala"),
-        ("YELLOW", 1.2, "LED Kuning (GPIO 26) menyala"),
-        ("RED", 1.5, "LED Merah (GPIO 25) menyala + buzzer bunyi 3x"),
+        ("GREEN", 1.2, "LED Hijau (GPIO 27) menyala + buzzer beep 1x"),
+        ("YELLOW", 1.2, "LED Kuning (GPIO 26) menyala, buzzer diam"),
+        ("RED", 3.4, "LED Merah (GPIO 25) menyala + buzzer panjang 3 detik"),
         ("OFF", 0.6, "Semua LED & buzzer mati"),
-        ("TEST", 1.8, "Urutan TEST (hijau -> kuning -> merah + 1x bip)"),
+        ("TEST", 1.8, "Urutan TEST singkat (hijau -> kuning -> merah + 1x bip)"),
     ]
     gagal = 0
     for cmd, jeda, ket in urutan:
@@ -93,7 +93,7 @@ def uji_interaktif(ser) -> int:
             break
         if not cmd:
             continue
-        jeda = 1.7 if cmd == "TEST" else 0.35
+        jeda = 1.7 if cmd == "TEST" else (3.4 if cmd == "RED" else 0.35)
         print("Balasan:", kirim_perintah(ser, cmd, tunggu=jeda) or "(kosong)")
     kirim_perintah(ser, "OFF", tunggu=0.2)
     return 0

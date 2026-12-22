@@ -251,6 +251,37 @@ class PipelineTests(unittest.TestCase):
         finally:
             svc.stop()
 
+    def test_edit_profil_aktif_dengan_id_sama_langsung_berlaku(self):
+        class MissingMaskDetector:
+            supported_labels = None
+            supports_crop = False
+
+            def detect(self, frame):
+                from safework.fakes import scene
+                return scene(present=["gloves", "goggles", "boots"], absent=["mask"])
+
+        tmp, svc, _ = build(SyntheticSource(320, 180), lambda p: MissingMaskDetector())
+        self.addCleanup(tmp.cleanup)
+        svc.start()
+        try:
+            self.assertTrue(wait_for(lambda: len(svc.history.recent()) >= 1, timeout=5))
+            self.assertEqual(svc.history.recent()[0]["status"], "belum_lengkap")
+
+            svc.save_profile({
+                "id": "penyemprot-pestisida",
+                "name": "Penyemprot Pestisida",
+                "rules": [
+                    {"item": "gloves", "requirement": "wajib"},
+                    {"item": "goggles", "requirement": "wajib"},
+                    {"item": "boots", "requirement": "wajib"},
+                    {"item": "mask", "requirement": "opsional"},
+                ],
+            })
+            self.assertTrue(wait_for(
+                lambda: any(r["status"] == "lengkap" for r in svc.history.recent()), timeout=5))
+        finally:
+            svc.stop()
+
     def test_request_stop_mengakhiri_stream_video_dengan_cepat(self):
         tmp, svc, virtual = build(SyntheticSource(320, 180),
                                   lambda p: ScriptedDetector(p.active, present_seconds=100, gap_seconds=1))
@@ -286,6 +317,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(Settings.from_args(["--person-imgsz", "480"]).person_imgsz, 480)
         self.assertFalse(Settings.from_args([]).mirror)
         self.assertTrue(Settings.from_args(["--mirror"]).mirror)
+        self.assertFalse(Settings.from_args(["--mirror", "--no-mirror"]).mirror)
 
     def test_peluncur_susun_perintah_menyertakan_resolusi(self):
         import contextlib

@@ -54,12 +54,13 @@ def build_service(s: Settings) -> Service:
             det_kwargs["person_imgsz"] = s.person_imgsz
         detector = YoloDetector(s.weights, **det_kwargs)
 
-    # Mode gambar statis tidak punya variasi antar-frame; konfirmasi 4 frame berturut-turut tidak perlu
-    # dan bisa membuat semua APD tampak "belum stabil" saat inferensi pertama di CPU masih lambat.
+    # Mode gambar statis tidak punya variasi antar-frame; satu evaluasi sudah mewakili seluruh bukti.
+    # confirm_frames=1 dan violation_votes=1 mencegah hasil "belum stabil" saat inferensi CPU lambat
+    # (batas waktu check_seconds bisa habis sebelum suara pelanggaran terkumpul).
     image_mode = mode == "gambar"
     checkpoint = Checkpoint(profiles.active(), CheckpointConfig(
         confirm_frames=1 if image_mode else s.confirm_frames,
-        violation_votes=s.violation_votes, window_frames=s.window_frames,
+        violation_votes=1 if image_mode else s.violation_votes, window_frames=s.window_frames,
         check_seconds=min(s.check_seconds, 1.0) if image_mode else s.check_seconds,
         min_check_seconds=0.0 if image_mode else s.min_check_seconds,
         hold_seconds=s.hold_seconds, absent_seconds=s.absent_seconds))

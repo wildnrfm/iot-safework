@@ -204,7 +204,7 @@ class Runner:
             self._clear_fault(now)
 
         profile = self.profiles.active()
-        if profile.id != self.checkpoint.profile.id:
+        if profile != self.checkpoint.profile:
             self.checkpoint.set_profile(profile)
             self.indicator.show_status(None)
             self._phase_prev = Phase.WAITING

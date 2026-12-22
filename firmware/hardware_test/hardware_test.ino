@@ -5,7 +5,6 @@ const int PIN_HIJAU  = 27;
 const int PIN_BUZZER = 14;   // modul buzzer 3-kaki active-LOW: LOW = bunyi, HIGH = diam
 
 const int LED_PIN[] = {PIN_HIJAU, PIN_KUNING, PIN_MERAH};
-const char* LED_NAMA[] = {"hijau", "kuning", "merah"};
 
 void setup() {
   Serial.begin(115200);
@@ -19,19 +18,26 @@ void setup() {
 }
 
 void loop() {
-  for (int i = 0; i < 3; i++) {
-    Serial.printf("LED %s menyala\n", LED_NAMA[i]);
-    digitalWrite(LED_PIN[i], HIGH);
-    delay(1000);
-    digitalWrite(LED_PIN[i], LOW);
-    delay(300);
-  }
-  Serial.println("Buzzer berbunyi 3 kali");
-  for (int i = 0; i < 3; i++) {
-    digitalWrite(PIN_BUZZER, LOW);   // bunyi
-    delay(200);
-    digitalWrite(PIN_BUZZER, HIGH);  // diam
-    delay(200);
-  }
+  Serial.println("Hijau + buzzer beep pendek 1x");
+  digitalWrite(PIN_HIJAU, HIGH);
+  digitalWrite(PIN_BUZZER, LOW);     // bunyi
+  delay(200);
+  digitalWrite(PIN_BUZZER, HIGH);    // diam
+  delay(800);
+  digitalWrite(PIN_HIJAU, LOW);
+  delay(300);
+
+  Serial.println("Kuning tanpa bunyi");
+  digitalWrite(PIN_KUNING, HIGH);
+  delay(1000);
+  digitalWrite(PIN_KUNING, LOW);
+  delay(300);
+
+  Serial.println("Merah + buzzer panjang 3 detik");
+  digitalWrite(PIN_MERAH, HIGH);
+  digitalWrite(PIN_BUZZER, LOW);     // bunyi
+  delay(3000);
+  digitalWrite(PIN_BUZZER, HIGH);    // diam
+  digitalWrite(PIN_MERAH, LOW);
   delay(1500);
 }

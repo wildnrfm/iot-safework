@@ -94,6 +94,8 @@ class Settings:
                        help="jangan memotong frame ke ROI sebelum deteksi (ROI hanya menyaring hasil)")
         p.add_argument("--mirror", action="store_true",
                        help="balik gambar kamera kiri-kanan (mode cermin/selfie)")
+        p.add_argument("--no-mirror", action="store_true",
+                       help="matikan mode cermin (menimpa --mirror)")
         p.add_argument("--debug", action="store_true",
                        help="gambar zona APD dan keterangan bukti pada video (untuk kalibrasi)")
         a = p.parse_args(argv)
@@ -130,7 +132,7 @@ class Settings:
             serial_port=a.serial, data_dir=data_dir, host=a.host, port=a.port, target_fps=a.fps,
             access_log=a.access_log, conf_person=a.conf_person, conf_pos=a.conf_pos,
             conf_pos_items=conf_pos_items, conf_neg=a.conf_neg,
-            roi=roi, debug=a.debug, roi_crop=not a.no_roi_crop, mirror=a.mirror,
+            roi=roi, debug=a.debug, roi_crop=not a.no_roi_crop, mirror=a.mirror and not a.no_mirror,
             confirm_frames=a.confirm_frames, violation_votes=a.violation_votes,
             window_frames=a.window_frames, check_seconds=a.check_seconds,
             min_check_seconds=a.min_check_seconds, hold_seconds=a.hold_seconds,

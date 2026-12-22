@@ -2,6 +2,8 @@
   SAFEWORK AI - Firmware indikator (ESP32 DevKit)
 
   Tiga LED (merah, kuning, hijau) dan modul buzzer aktif 3-kaki (active-LOW).
+  Pola status: GREEN = LED hijau + 1x beep pendek, YELLOW = LED kuning tanpa bunyi,
+  RED = LED merah + beep panjang 3 detik, FAULT = LED kuning berkedip tanpa bunyi.
   Dikendalikan laptop lewat USB Serial, 115200 baud, satu perintah per baris:
 
       GREEN | YELLOW | RED | OFF | FAULT | TEST | PING
@@ -31,9 +33,9 @@ constexpr uint8_t PIN_BUZZER = 14;
 
 constexpr unsigned long LINK_TIMEOUT_MS = 5000;  // tanpa perintah selama ini => mode aman
 constexpr unsigned long BLINK_MS = 500;          // kedip kuning pada mode aman
-constexpr uint8_t RED_BEEPS = 3;                 // jumlah bip saat status merah
-constexpr unsigned long BEEP_ON_MS = 200;
-constexpr unsigned long BEEP_OFF_MS = 150;
+constexpr unsigned long GREEN_BEEP_MS = 200;     // hijau: 1x beep pendek
+constexpr unsigned long RED_BEEP_MS = 3000;      // merah: beep panjang setelah hasil dikonfirmasi
+constexpr unsigned long TEST_BEEP_MS = 250;      // bip singkat saat tombol Uji
 
 enum Mode : uint8_t { MODE_OFF, MODE_GREEN, MODE_YELLOW, MODE_RED, MODE_FAULT };
 
@@ -42,8 +44,8 @@ bool linkLost = false;
 unsigned long lastRxMs = 0;
 
 bool buzzerOn = false;
-uint8_t beepsLeft = 0;
 unsigned long buzzerChangedMs = 0;
+unsigned long buzzerOnMs = 0;
 
 bool blinkLit = false;          // keadaan kedip lampu kuning pada MODE_FAULT
 unsigned long lastBlinkMs = 0;
@@ -61,23 +63,23 @@ void setBuzzer(bool on) {
   digitalWrite(PIN_BUZZER, on ? LOW : HIGH);  // modul active-LOW
   buzzerOn = on;
   buzzerChangedMs = millis();
+  if (!on) buzzerOnMs = 0;
 }
 
-// Bunyikan buzzer `count` kali tanpa menahan loop(). count = 0 membatalkan bunyi.
-void startBeeps(uint8_t count) {
-  beepsLeft = count;
-  setBuzzer(count > 0);
+// Nyalakan buzzer selama `durationMs`, lalu mati otomatis tanpa menahan loop().
+// durationMs = 0 membatalkan bunyi.
+void startBeep(unsigned long durationMs) {
+  if (durationMs == 0) {
+    setBuzzer(false);
+    return;
+  }
+  setBuzzer(true);
+  buzzerOnMs = durationMs;
 }
 
 void updateBuzzer() {
-  const unsigned long now = millis();
-  if (buzzerOn) {
-    if (now - buzzerChangedMs >= BEEP_ON_MS) {
-      setBuzzer(false);
-      if (beepsLeft > 0) beepsLeft--;
-    }
-  } else if (beepsLeft > 0 && now - buzzerChangedMs >= BEEP_OFF_MS) {
-    setBuzzer(true);
+  if (buzzerOn && millis() - buzzerChangedMs >= buzzerOnMs) {
+    setBuzzer(false);
   }
 }
 
@@ -95,25 +97,28 @@ void applyMode(Mode next) {
   if (next == mode) return;
   mode = next;
   showLeds(mode);
-  startBeeps(mode == MODE_RED ? RED_BEEPS : 0);
+  if (mode == MODE_GREEN) startBeep(GREEN_BEEP_MS);
+  else if (mode == MODE_RED) startBeep(RED_BEEP_MS);
+  else startBeep(0);  // kuning, OFF, dan FAULT tanpa bunyi
   if (mode == MODE_FAULT) {  // mulai berkedip segera: fase pertama = menyala
     blinkLit = false;
     lastBlinkMs = millis() - BLINK_MS;
   }
 }
 
-// Uji: hijau, kuning, merah + bip singkat, lalu kembali ke keadaan semula (menahan loop() +-1,5 detik).
+// Uji singkat: hijau, kuning, merah + bip singkat, lalu kembali ke keadaan semula (+-1,5 detik).
+// Pola ini hanya untuk memastikan LED dan buzzer bekerja; status merah normal berbunyi 3 detik.
 void runTest() {
   const Mode previous = mode;
-  startBeeps(0);
+  startBeep(0);
   setLeds(true, false, false);
   delay(400);
   setLeds(false, true, false);
   delay(400);
   setLeds(false, false, true);
-  setBuzzer(true);
-  delay(250);
-  setBuzzer(false);
+  startBeep(TEST_BEEP_MS);
+  delay(TEST_BEEP_MS);
+  startBeep(0);
   delay(400);
   showLeds(previous);
   lastRxMs = millis();

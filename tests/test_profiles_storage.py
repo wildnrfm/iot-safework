@@ -49,9 +49,11 @@ class ProfileTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             store.delete("tidak-ada")
 
-    def test_berkas_rusak_kembali_ke_profil_bawaan(self):
+    def test_berkas_rusak_kembali_ke_profil_bawaan_dan_dicadangkan(self):
         self.path.write_text("{bukan json", encoding="utf-8")
         self.assertEqual(len(ProfileStore(self.path).list()), 2)
+        backup = self.path.with_name(self.path.name + ".rusak")
+        self.assertEqual(backup.read_text(encoding="utf-8"), "{bukan json")
 
 
 class StorageTests(unittest.TestCase):

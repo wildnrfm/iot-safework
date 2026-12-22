@@ -5,11 +5,12 @@ Hasil aplikasi adalah pengingat bagi pekerja, bukan pengganti penilaian risiko, 
 
 ## Status
 
-- 74 unit test lulus.
+- 113 unit test lulus.
+- Pola indikator: **Hijau** = LED hijau + 1× beep pendek (0,2 dtk); **Kuning** = LED kuning tanpa bunyi; **Merah** = LED merah + beep panjang 3 dtk setelah hasil dikonfirmasi; **FAULT** = LED kuning berkedip tanpa bunyi. Di dashboard, suara mengikuti tombol **Suara**.
 - Mode simulasi `--fake` lulus untuk dashboard, stream MJPEG, profil, dan riwayat SQLite.
 - Mode uji gambar `--image PATH` dan `scripts/uji_gambar.py` berjalan tanpa kamera; status tetap mengikuti bukti deteksi model (bukan dipaksa Hijau).
-- Model aktif bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`).
-- IoT ESP32 (`scripts/test_iot.py`) dan webcam eksternal sudah berjalan bersama aplikasi; uji alat peraga di lokasi sedang berlanjut (lihat [docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)).
+- Model bawaan CLI (`python -m safework`): `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`). Perintah singkat `safework` memakai model 6 kelas `runs/ppe6class-s-gpu/weights/best.pt` + model orang `runs/ppe-v2-ft1/weights/best.pt` bila tersedia.
+- IoT ESP32 (`safework testiot` / `scripts/test_iot.py`) dan webcam eksternal sudah berjalan bersama aplikasi; uji alat peraga di lokasi sedang berlanjut (lihat [docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)).
 
 ## Persyaratan
 
@@ -40,13 +41,35 @@ python -m safework --fake
 
 Buka `http://127.0.0.1:8000`, lalu hentikan aplikasi dengan `Ctrl+C`.
 
+## Perintah Singkat
+
+Aktifkan venv sekali per terminal, lalu cukup:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+
+safework            # LENGKAP: kamera + web + IoT (ESP32 dicari otomatis)
+safework noiot      # kamera + web saja, tanpa lampu/buzzer
+safework testiot    # cek koneksi ESP32 saja (tanpa kamera & model)
+```
+
+Tanpa aktivasi venv, pakai `.\.venv\Scripts\safework.exe` dengan subcommand yang sama.
+
+- `safework` memakai setelan yang sudah diuji: model 6 kelas + model orang, `--imgsz 640 --person-imgsz 480`, kamera 0, `--mirror`, serta timing untuk CPU lambat (`--confirm-frames 2 --violation-votes 2 --window-frames 6 --check-seconds 8 --min-check-seconds 0.2 --hold-seconds 6 --absent-seconds 5`). Bila profil aktif mewajibkan `mask` (mis. Penyemprot Pestisida), `safework` otomatis memakai `--imgsz 960` agar masker terdeteksi; bila berganti ke profil tersebut saat aplikasi sudah berjalan, jalankan ulang atau kirim `--imgsz 960`. Bila model 6 kelas atau model orangnya tidak ditemukan, dipakai model bawaan. Bila ESP32 tidak terdeteksi, aplikasi tetap jalan tanpa IoT dan menampilkan peringatan.
+- `safework noiot` tidak mencari ESP32. Alias: `safework !iot` atau `safework tanpa-iot`.
+- `safework testiot` hanya menguji port serial; alias `safework test iot`. Contoh: `safework testiot --serial COM5`. Hentikan aplikasi dulu karena satu port serial tidak bisa dibuka dua program. Untuk uji lampu/buzzer lengkap (GREEN/YELLOW/RED/TEST), pakai `python scripts\test_iot.py`.
+- Opsi lanjutan tetap bisa ditambahkan dan menimpa bawaan, mis. `safework --debug`, `safework noiot --camera 1`, `safework --imgsz 960`. Daftar semua opsi: `safework --help-lengkap`.
+- `safework --help` menampilkan ringkasan perintah singkat.
+
 ## Jalankan Mode Nyata
+
+Cara tercepat adalah `safework` (lihat [Perintah Singkat](#perintah-singkat)). Perintah manual dengan model bawaan CLI (14 kelas, tanpa mirror, tanpa ROI):
 
 ```powershell
 python -m safework --camera 0 --serial COM6 --width 1920 --height 1080 --debug
 ```
 
-Atau pakai peluncur otomatis (mendeteksi kamera dan ESP32, sekaligus membuat token admin sesi):
+Atau pakai peluncur otomatis [scripts/jalankan.py](scripts/jalankan.py) (mendeteksi kamera dan ESP32, memakai model 14 kelas, ROI `0.25,0,0.75,1`, tanpa mirror, dan membuat token admin sesi; ESP32 wajib kecuali `--tanpa-indikator`):
 
 ```powershell
 python scripts\jalankan.py --debug
@@ -67,6 +90,7 @@ Opsi yang berguna:
 --roi "0.25,0,0.75,1"      batasi area pemeriksaan
 --no-roi-crop              gunakan ROI sebagai filter, bukan pemotongan model
 --mirror                   balik gambar kamera kiri-kanan (mode cermin/selfie)
+--no-mirror                matikan mode cermin (menimpa --mirror)
 --conf-pos-item mask=0.25  ambang APD terpasang khusus per item (boleh diulang)
 --fps 10                   tetapkan target pemrosesan
 --confirm-frames 2         jumlah frame berturut-turut APD dianggap terpenuhi (bawaan 4)
@@ -87,11 +111,12 @@ Pratinjau video di dashboard dipisah dari loop inferensi: video tetap mengalir p
 (bawaan 10 fps) walau inferensi CPU hanya beberapa evaluasi per detik; chip FPS menampilkan
 `fps` video dan `AI` (fps inferensi). Untuk mempercepat inferensi, turunkan `--person-imgsz`
 (mis. 480) atau `--imgsz` (khusus profil tanpa masker seperti Pekerja Proyek Desa, 640 tetap
-akurat pada folder uji; profil Penyemprot Pestisida butuh 960 agar masker terdeteksi).
+akurat pada folder uji; profil Penyemprot Pestisida butuh 960 agar masker terdeteksi, dan `safework`
+memilih 960 otomatis bila profil aktif mewajibkan `mask`).
 
 ## Uji Gambar Tanpa Kamera
 
-Untuk menguji kategori **Penyemprot Pestisida** (atau profil aktif lain di `data/profiles.json`) memakai foto, tanpa webcam dan tanpa ESP32:
+Untuk menguji kategori **Penyemprot Pestisida** (atau profil aktif lain di `data/profiles.json`) memakai foto, tanpa webcam dan tanpa ESP32. Perintah `scripts/uji_gambar.py` di bawah memakai model bawaan 14 kelas `runs/ppe-v2-ft1/weights/best.pt`; untuk model 6 kelas + model orang seperti `safework`, tambahkan `--weights runs/ppe6class-s-gpu/weights/best.pt --person-weights runs/ppe-v2-ft1/weights/best.pt --imgsz 960`:
 
 ```powershell
 # 1) Ringkasan cepat di terminal + gambar beranotasi
@@ -108,7 +133,7 @@ Buka `http://127.0.0.1:8000` untuk mode dashboard. Mode `--image` menampilkan ch
 
 Untuk scripts\uji_gambar.py, argumen posisi bisa berupa satu berkas gambar atau satu folder. Pada mode folder, skrip memproses semua berkas gambar (.png/.jpg/.jpeg, urut nama), mencetak hasil per gambar, lalu menampilkan ringkasan akhir; jika --keluaran diisi, nilainya dipakai sebagai folder keluaran dan anotasi disimpan dengan nama berkas yang sama.
 
-Model 6 kelas (`runs/ppe6class-s-gpu/weights/best.pt`: hat, vest, gloves, mask, goggles, boots) tidak punya kelas `person`. Pakai `--person-weights runs/ppe-v2-ft1/weights/best.pt` agar orang dideteksi model lama, `--imgsz 960` (ukuran latih model 6 kelas), dan `--conf-pos-item` bila perlu ambang per kelas. Deteksi `vest` juga diverifikasi cepat: kotak yang didominasi oranye polos tanpa pita reflektif (mis. kaus oranye) ditolak, sehingga kaus oranye tidak dihitung rompi walaupun confidence model tinggi, sedangkan rompi reflektif asli tetap diterima walau confidence-nya sedang (mis. foto layar ponsel). Contoh profil Pekerja Proyek Desa:
+Model 6 kelas ([notebook pelatihan](docs/notebooks/train_ppe6class_colab.ipynb); `runs/ppe6class-s-gpu/weights/best.pt`: hat, vest, gloves, mask, goggles, boots) tidak punya kelas `person`. Pakai `--person-weights runs/ppe-v2-ft1/weights/best.pt` agar orang dideteksi model lama, `--imgsz 960` (ukuran latih model 6 kelas), dan `--conf-pos-item` bila perlu ambang per kelas. Deteksi `vest` juga diverifikasi cepat: kotak yang didominasi oranye polos tanpa pita reflektif (mis. kaus oranye) ditolak, sehingga kaus oranye tidak dihitung rompi walaupun confidence model tinggi, sedangkan rompi reflektif asli tetap diterima walau confidence-nya sedang (mis. foto layar ponsel). Contoh profil Pekerja Proyek Desa:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa" --profil pekerja-proyek-desa --weights runs\ppe6class-s-gpu\weights\best.pt --person-weights runs\ppe-v2-ft1\weights\best.pt --imgsz 960
@@ -120,7 +145,7 @@ Untuk kamera + dashboard dengan model 6 kelas (pilih profil **Pekerja Proyek Des
 .\.venv\Scripts\python.exe -m safework --weights runs\ppe6class-s-gpu\weights\best.pt --person-weights runs\ppe-v2-ft1\weights\best.pt --imgsz 960 --camera 0
 ```
 
-Untuk profil **Pekerja Proyek Desa** di CPU lambat, `--imgsz 640 --person-imgsz 480` (ditambah opsi waktu di atas) mempercepat inferensi ±2x dengan hasil folder uji tetap 11/11. Jangan pakai `--imgsz 640` untuk profil **Penyemprot Pestisida** karena deteksi `mask` hilang.
+Untuk profil **Pekerja Proyek Desa** di CPU lambat, `--imgsz 640 --person-imgsz 480` (ditambah opsi waktu di atas) mempercepat inferensi ±2x. Jangan pakai `--imgsz 640` untuk profil **Penyemprot Pestisida** karena deteksi `mask` hilang (`safework` memilih 960 otomatis bila profil aktif mewajibkan `mask`). Catatan: pada folder uji, `Kacamata baca biasa.png` masih terdeteksi `goggles` (conf ~0.61) sehingga bisa Hijau palsu; ini keterbatasan model yang perlu ditangani lewat uji alat peraga, threshold, atau pelatihan ulang.
 
 ## Cara Kerja
 
@@ -156,20 +181,26 @@ safework/
 static/                  dashboard web
 esp32_indicator/         firmware utama ESP32 (PlatformIO, src/main.cpp)
 firmware/                skrip uji rakitan (hardware_test/hardware_test.ino)
-scripts/                 peluncur, uji IoT (test_iot.py), uji gambar (uji_gambar.py), benchmark, ambil foto
+scripts/                 peluncur, uji IoT, uji gambar, benchmark, ambil foto, alat bantu dataset
 tests/                   unit test
 docs/
   PANDUAN_SAFEWORK.md    panduan lengkap rakit, uji, pengemasan, dan latih ulang model
-  legacy-apd.md          catatan model APD lama yang sudah dihapus
-  notebooks/             train_ppe_v1_colab.ipynb, train_ppe_v2_colab.ipynb
   local-dataset.example.yaml
-data/                    profil dan riwayat lokal (tidak masuk Git)
-runs/                    baseline v1 dan arsip eksperimen v2 terpilih
+  notebooks/
+    train_ppe_v1_colab.ipynb     arsip baseline v1 (skema lama; 14 kelas ada di v2)
+    train_ppe_v2_colab.ipynb     fine-tune v2 (mask/no_mask)
+    train_ppe6class_colab.ipynb  model 6 kelas (hat/vest/gloves/mask/goggles/boots)
+data/                    profil contoh (profiles.json dilacak Git) dan riwayat lokal (diabaikan)
+runs/                    model & arsip latihan (sebagian diarsipkan di Git)
+yolo11n.pt               bobot dasar YOLO11n (default scripts/benchmark_fps.py)
 ```
 
-Data runtime, dataset lokal, environment virtual, dan output latihan baru diabaikan Git melalui `.gitignore`.
+Data runtime (mis. `data/history.db`), dataset lokal, environment virtual, dan output latihan baru diabaikan Git melalui `.gitignore`.
+Pengecualian: berkas yang sudah dilacak seperti `data/profiles.json` dan arsip tertentu di `runs/` tetap ada di Git.
 Arsip eksperimen yang sudah dipilih untuk dibagikan ada di `runs/ppe-v2-ft1/` dan
 `runs/ppe-v2-yolo11n/`; termasuk checkpoint per-epoch, konfigurasi, metrik, dan plot.
+Model 6 kelas (`runs/ppe6class-s-gpu/weights/best.pt`) dan hasil latihan lokal lain disimpan di
+`runs/` tanpa masuk Git; `safework` otomatis memakai model bawaan bila file tersebut tidak ada.
 
 ## Testing
 
@@ -180,7 +211,11 @@ ruff check --select E4,E7,E9,F safework scripts tests
 
 ## Pelatihan Model
 
-Model yang dipakai aplikasi secara bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n, fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`). Notebook: [docs/notebooks/train_ppe_v2_colab.ipynb](docs/notebooks/train_ppe_v2_colab.ipynb).
+Model bawaan CLI (`python -m safework`): `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n, fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`). Notebook: [docs/notebooks/train_ppe_v2_colab.ipynb](docs/notebooks/train_ppe_v2_colab.ipynb).
+
+Model 6 kelas yang dipakai perintah singkat `safework`: `runs/ppe6class-s-gpu/weights/best.pt` (YOLO11s, kelas `hat`, `vest`, `gloves`, `mask`, `goggles`, `boots`; tanpa `person`). Notebook: [docs/notebooks/train_ppe6class_colab.ipynb](docs/notebooks/train_ppe6class_colab.ipynb). Bobot ini disimpan lokal di `runs/` (tidak masuk Git); bila tidak ada, `safework` memakai model bawaan.
+
+Alat bantu dataset dan evaluasi: `capture_photos.py`, `prelabel_gambar.py`, `siapkan_dataset_v3.py`, dan `benchmark_fps.py` (detail di [docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)).
 
 | | Baseline v1 | v2 ft1 |
 | --- | --- | --- |
@@ -189,8 +224,6 @@ Model yang dipakai aplikasi secara bawaan: `runs/ppe-v2-ft1/weights/best.pt` (YO
 | Kecepatan di laptop (CPU) | 107 ms (~9,3 FPS) | ~2,8–2,9 FPS saat uji live 1080p (ukur inferensi murni via `benchmark_fps.py`) |
 
 Catatan: holdout PPEs kecil (33 contoh `mask`, 87 `no_mask` gabungan `val_ppes` + `test_ppes`) dan berasal dari kumpulan yang sama dengan data latih, jadi angka `mask` kemungkinan optimistis. Hasil di kamera dan jarak pos ditentukan oleh uji alat peraga ([docs/PANDUAN_SAFEWORK.md](docs/PANDUAN_SAFEWORK.md)). Eksperimen `ppe-v2-yolo11n` (data latih tanpa label masker) diarsipkan dan tidak dipakai.
-
-Model APD lama berbasis YOLOv5 dari `project_lama` sudah dihapus dan tidak dipakai; ringkasan keputusan ada di [docs/legacy-apd.md](docs/legacy-apd.md).
 
 Validasi dan ukur kecepatan di perangkat target:
 

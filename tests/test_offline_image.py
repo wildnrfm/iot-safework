@@ -115,6 +115,34 @@ class ModeGambarTests(unittest.TestCase):
             finally:
                 svc.stop()
 
+    def test_mode_gambar_apd_hilang_langsung_belum_lengkap(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "adegan.png"
+            simpan_gambar(path, width=1280, height=720)   # cocok dengan koordinat scene()
+
+            class Detector:
+                supported_labels = None
+                supports_crop = False
+
+                def __init__(self, weights, conf=0.25):
+                    pass
+
+                def detect(self, frame):
+                    return scene(present=["mask", "gloves", "goggles"])  # helm, rompi, sepatu hilang
+
+            with mock.patch("safework.detectors.YoloDetector", Detector):
+                svc = build_service(Settings(
+                    image=str(path), data_dir=td, confirm_frames=2, violation_votes=3, window_frames=10,
+                    check_seconds=0.5, min_check_seconds=0.2, hold_seconds=0.3, target_fps=40))
+            self.assertEqual(svc.runner.checkpoint.cfg.violation_votes, 1)
+            svc.start()
+            try:
+                self.assertTrue(wait_for(lambda: len(svc.history.recent()) >= 1, timeout=5))
+                row = svc.history.recent()[0]
+                self.assertEqual(row["status"], "belum_lengkap")
+            finally:
+                svc.stop()
+
 
 class UjiGambarCliTests(unittest.TestCase):
     def setUp(self):

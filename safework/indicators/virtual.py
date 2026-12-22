@@ -7,19 +7,22 @@ from .base import Indicator, Lamp
 
 
 class VirtualIndicator(Indicator):
-    """Menyimpan keadaan lampu. Dashboard membacanya lewat /api/state dan memainkan beep
-    setiap kali `beep_seq` bertambah (naik tiap lampu berpindah ke merah)."""
+    """Menyimpan keadaan lampu. Dashboard membacanya lewat /api/state dan memainkan bunyi
+    setiap kali `beep_seq` bertambah: `beep_lamp` GREEN = 1x beep pendek, RED = beep panjang 3 detik.
+    Kuning, OFF, dan FAULT tidak menaikkan `beep_seq` (diam)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._lamp = Lamp.OFF
         self._beep_seq = 0
+        self._beep_lamp = ""
         self._test_seq = 0
 
     def set_lamp(self, lamp: Lamp) -> None:
         with self._lock:
-            if lamp == Lamp.RED and self._lamp != Lamp.RED:
+            if lamp != self._lamp and lamp in (Lamp.GREEN, Lamp.RED):
                 self._beep_seq += 1
+                self._beep_lamp = lamp.value
             self._lamp = lamp
 
     def test(self) -> None:
@@ -28,4 +31,5 @@ class VirtualIndicator(Indicator):
 
     def info(self) -> dict:
         with self._lock:
-            return {"lamp": self._lamp.value, "beep_seq": self._beep_seq, "test_seq": self._test_seq}
+            return {"lamp": self._lamp.value, "beep_seq": self._beep_seq,
+                    "beep_lamp": self._beep_lamp, "test_seq": self._test_seq}

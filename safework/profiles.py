@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
+import shutil
 import threading
 from pathlib import Path
 
 from .labels import APD_ITEMS
 from .schemas import PpeRule, Profile, Requirement
 
+log = logging.getLogger(__name__)
 _ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -82,6 +85,15 @@ class ProfileStore:
             except (OSError, ValueError, AttributeError):
                 self._profiles = {}
             if not self._profiles:
+                if self.path.exists():
+                    backup = self.path.with_name(self.path.name + ".rusak")
+                    try:
+                        shutil.copy2(self.path, backup)
+                        log.warning("Berkas profil tidak valid atau kosong; cadangan disimpan di %s. "
+                                    "Memakai profil bawaan.", backup)
+                    except OSError:
+                        log.warning("Berkas profil tidak valid atau kosong dan gagal dicadangkan; "
+                                    "memakai profil bawaan.", exc_info=True)
                 for p in default_profiles():
                     self._profiles[p.id] = p
                 self._active = next(iter(self._profiles))
