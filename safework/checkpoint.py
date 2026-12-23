@@ -43,8 +43,8 @@ class CheckpointConfig:
     violation_seconds: float = 1.0     # rentang waktu minimum bukti negatif sebelum NOT_MET
     check_seconds: float = 3.0         # batas waktu memeriksa; setelahnya hasil diputuskan
     min_check_seconds: float = 1.0     # waktu minimum memeriksa sebelum hasil pasti boleh keluar
-    hold_seconds: float = 6.0          # lama hasil ditahan di layar dan lampu
-    absent_seconds: float = 1.5        # pekerja dianggap pergi bila tidak terlihat selama ini
+    hold_seconds: float = 4.0          # lama hasil ditahan di layar dan lampu
+    absent_seconds: float = 1.0        # pekerja dianggap pergi bila tidak terlihat selama ini
 
 
 @dataclass(frozen=True)

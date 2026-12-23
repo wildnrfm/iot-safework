@@ -81,9 +81,9 @@ class Settings:
         p.add_argument("--min-check-seconds", type=float, default=d.min_check_seconds,
                        help="waktu minimum memeriksa sebelum hasil pasti boleh keluar (default 1.0)")
         p.add_argument("--hold-seconds", type=float, default=d.hold_seconds,
-                       help="lama hasil ditahan di layar dan lampu (default 6.0)")
+                       help="lama hasil ditahan di layar dan lampu (default 4.0)")
         p.add_argument("--absent-seconds", type=float, default=d.absent_seconds,
-                       help="lama pekerja tidak terlihat sebelum dianggap pergi (default 1.5)")
+                       help="lama pekerja tidak terlihat sebelum dianggap pergi (default 1.0)")
         p.add_argument("--access-log", action="store_true", help="tampilkan log tiap permintaan HTTP")
         p.add_argument("--conf-person", type=float, default=d.conf_person, help="ambang keyakinan orang")
         p.add_argument("--conf-pos", type=float, default=d.conf_pos, help="ambang keyakinan APD terpasang")

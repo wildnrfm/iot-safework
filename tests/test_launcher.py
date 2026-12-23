@@ -61,7 +61,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((s.confirm_frames, s.violation_votes, s.window_seconds, s.violation_seconds),
                          (2, 2, 5.0, 3.0))
         self.assertEqual((s.check_seconds, s.min_check_seconds, s.hold_seconds, s.absent_seconds),
-                         (8.0, 0.2, 6.0, 5.0))
+                         (8.0, 0.2, 4.0, 2.0))
         self.assertEqual(s.serial_port, "COM5")
         pilih.assert_called_once()
 

@@ -83,7 +83,7 @@ def _arg_default(args: list[str]) -> list[str]:
         "--confirm-frames", "2", "--violation-votes", "2",
         "--window-seconds", "5", "--violation-seconds", "3",
         "--check-seconds", "8", "--min-check-seconds", "0.2",
-        "--hold-seconds", "6", "--absent-seconds", "5",
+        "--hold-seconds", "4", "--absent-seconds", "2",
     ]
     if MODEL_6_KELAS.is_file() and MODEL_PERSON.is_file():
         defaults += ["--weights", str(MODEL_6_KELAS), "--person-weights", str(MODEL_PERSON)]
