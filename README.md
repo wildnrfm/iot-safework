@@ -99,8 +99,8 @@ Opsi yang berguna:
 --violation-seconds 3      lama bukti pelanggaran berkelanjutan sebelum Belum lengkap, detik (bawaan 1.0)
 --check-seconds 12         batas waktu satu pemeriksaan (bawaan 3.0)
 --min-check-seconds 0.5    waktu minimum sebelum hasil pasti keluar (bawaan 1.0)
---hold-seconds 10          lama hasil ditahan di layar dan lampu (bawaan 6.0)
---absent-seconds 6         lama pekerja tidak terlihat sebelum dianggap pergi (bawaan 1.5)
+--hold-seconds 10          lama hasil ditahan di layar dan lampu (bawaan 4.0)
+--absent-seconds 6         lama pekerja tidak terlihat sebelum dianggap pergi (bawaan 1.0)
 ```
 
 Di komputer tanpa GPU (dua model ±1 fps), waktu bawaan pos cek terlalu ketat: perbesar

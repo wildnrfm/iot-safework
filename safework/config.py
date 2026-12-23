@@ -42,8 +42,8 @@ class Settings:
     violation_seconds: float = 1.0
     check_seconds: float = 3.0
     min_check_seconds: float = 1.0
-    hold_seconds: float = 6.0
-    absent_seconds: float = 1.5
+    hold_seconds: float = 4.0
+    absent_seconds: float = 1.0
 
     @classmethod
     def from_args(cls, argv: Optional[list[str]] = None) -> "Settings":
