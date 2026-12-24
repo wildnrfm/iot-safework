@@ -10,21 +10,23 @@
 ## Persiapan (sebelum naik panggung)
 
 - Buka terminal di folder proyek.
-- Praktik 2–3 kali penuh agar hafal perintah.
+- **Demo utama = kamera live + print A4**: tancapkan webcam, jalankan `python -m safework noiot`, buka dashboard di browser, lalu lakukan **tes WAJIB** tiap print A4 (lihat bagian "Persiapan kamera & tes WAJIB" di bawah).
+- Praktik 2–3 kali penuh: pegang print → tunggu ±5 detik → hasil → ganti print.
 - **Backup rencana demo**: siapkan tangkapan layar hasil `uji_gambar.py` (folder mode) untuk tiap profil. Kalau demo live error/lambat, tunjukkan screenshot itu sambil bilang: "ini hasil yang kami jalankan tadi saat persiapan".
 
-Perintah yang dipakai saat praktik:
+Perintah yang dipakai saat praktik & fallback:
 
 ```powershell
-# 1) Pekerja Proyek Desa — kasus lengkap (Hijau)
+# LIVE kamera (demo utama) — dashboard otomatis terbuka di browser
+.\.venv\Scripts\python.exe -m safework noiot
+
+# OFFLINE (fallback/tes, hasil konsisten tanpa kamera)
+# 1) Kasus lengkap (Hijau)
 .\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa\APD Lengkap.png"
-
-# 2) Pekerja Proyek Desa — kasus pelanggaran (Merah): tanpa helm
+# 2) Kasus pelanggaran (Merah): tanpa helm
 .\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa\Tanpa Helm.png"
-
-# 3) Pekerja Proyek Desa — kasus pelanggaran (Merah): sandal/sepatu kets
+# 3) Kasus pelanggaran (Merah): sandal/sepatu kets
 .\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa\Sandalsepatu kets biasa.png"
-
 # 4) Cadangan/opsional — kasus anti-salah-diagnosis: kaus oranye
 .\.venv\Scripts\python.exe scripts\uji_gambar.py "img_test\pekerja_proyek_desa\Kaus oranye tanpa rompi reflektif.png"
 ```
@@ -34,7 +36,7 @@ Perintah yang dipakai saat praktik:
 
 ---
 
-### Rekomendasi foto paling aman untuk dicetak (jaga-jaga buram)
+### Rekomendasi foto paling aman untuk dicetak A4 (demo kamera live)
 
 Urut dari paling tahan — semua sudah diverifikasi skor keyakinannya:
 
@@ -46,7 +48,18 @@ Urut dari paling tahan — semua sudah diverifikasi skor keyakinannya:
 | 4 (opsional) | `pekerja_proyek_desa\Tanpa Sarung Tangan.png` | BELUM LENGKAP (Merah) | `no_gloves 0.89/0.88` jelas |
 | 5 (cadangan) | `pekerja_proyek_desa\Tanpa Orang.png` | MENUNGGU | tidak butuh deteksi APD apa pun |
 
-Aturan cetak: **print besar, kualitas maksimal, jangan di-downscale**. Sebelum hari-H, cetak lalu foto/scan ulang dan jalankan `uji_gambar.py` terhadap hasil cetaknya — kalau masih konsisten, aman.
+**Aturan cetak A4 (penting untuk kamera live):**
+- Print **fit to page / tanpa crop**, orientasi sesuai foto asli (portrait), kualitas tertinggi.
+- Kertas **matte** (bukan glossy) supaya tidak memantulkan cahaya ke kamera.
+- Pastikan orang di foto terlihat **besar di halaman** (isi hampir seluruh kertas) — deteksi butuh objek yang cukup besar di frame.
+- Bawa **3–5 lembar** paling atas di atas + beberapa cadangan.
+
+**Persiapan kamera & tes WAJIB sebelum hari-H:**
+1. Tancapkan webcam, jalankan `python -m safework noiot`, buka dashboard di browser.
+2. Pegang print `APD Lengkap` ~30–40 cm di depan kamera, tegak dan rata, jangan miring.
+3. Tunggu **±5 detik** diam → lampu/status harus **hijau**. Ulangi dengan `Tanpa Helm` → **merah**.
+4. Kalau status salah/berubah-ubah: atur jarak, pencahayaan (tambah lampu di depan print, hindari cahaya dari belakang), atau posisi print. Ulangi sampai stabil.
+5. Simpan hasil tes ini; kalau live gagal di panggung, langsung jatuh ke fallback offline (Lampiran B).
 
 ---
 
@@ -80,39 +93,41 @@ Aturan cetak: **print besar, kualitas maksimal, jangan di-downscale**. Sebelum h
 
 ## 3. Demo 1: Pekerja Proyek Desa — 1:50–3:40 (110 detik)
 
-**Alur demo (3 perintah, sisanya pakai screenshot):**
+**Mode: LIVE kamera + print A4** (fallback offline ada di Lampiran B).
 
-**a) Kasus lengkap (Hijau)** — jalankan perintah #1.
+Sebelum segmen ini: `python -m safework noiot` sudah jalan, dashboard terbuka di browser, webcam menyala. Print A4 diletakkan dalam jangkauan tangan.
 
-**Narasi sambil menunggu output:**
+**a) Kasus lengkap (Hijau)** — pegang print `APD Lengkap` di depan kamera, tahan diam.
 
-> "Ini pekerja proyek dengan APD lengkap. Sistem menemukan orangnya — dan ini menarik, setiap keputusan **bisa dijelaskan**: lihat, helm terdeteksi dengan keyakinan 0.90, rompi 0.92, sarung tangan, sepatu — semuanya punya bukti deteksinya. Bukan sekadar output 'lulus'."
+**Narasi sambil menunggu hasil (±5 detik):**
 
-> "Hasilnya: **LENGKAP, lampu hijau**."
+> "Ini pekerja proyek dengan APD lengkap — kami cetak fotonya di A4, dan ini yang dilihat kamera secara langsung. Sistem menemukan orangnya — dan yang menarik, setiap keputusan **bisa dijelaskan**: helm, rompi, sarung tangan, sepatu — semuanya terdeteksi dengan skor keyakinan tinggi, 0.90-an. Bukan sekadar output 'lulus'."
 
-**b) Kasus pelanggaran (Merah)** — jalankan perintah #2 (Tanpa Helm).
+> "Hasilnya: **LENGKAP, lampu hijau.**"
 
-**Narasi:**
-
-> "Sekarang pekerja tanpa helm. Sistem langsung menandai helm sebagai **tidak terpenuhi** dan status keseluruhan **MERAH** — masuk kategori belum lengkap. Di lapangan, lampu merah dan bunyi peringatan aktif, pengawas langsung tahu siapa yang perlu ditegur."
-
-**c) Kasus pelanggaran kedua (Merah)** — jalankan perintah #3 (Sandalsepatu kets biasa).
+**b) Kasus pelanggaran (Merah)** — tukar dengan print `Tanpa Helm`, tahan diam.
 
 **Narasi:**
 
-> "Sekarang kasus yang sering kami temui: pekerja memakai **sandal atau sepatu kets**, bukan sepatu safety. Sistem menandai sepatu/boot sebagai **tidak terpenuhi** dengan bukti yang jelas — lihat, ada deteksi 'tanpa sepatu' dengan keyakinan 0.94 — dan statusnya merah. Di pos cek, ini yang langsung berbunyi dan perlu ditegur, karena kaki adalah bagian yang paling sering terkena cedera di proyek."
+> "Sekarang pekerja tanpa helm. Lihat di dashboard: helm langsung ditandai **tidak terpenuhi**, status keseluruhan **MERAH** — belum lengkap. Di lapangan, lampu merah menyala dan buzzer berbunyi; pengawas langsung tahu siapa yang perlu ditegur."
 
-**d) Kasus anti-salah-diagnosis (opsional, kalau waktu cukup)** — jalankan perintah #4 (Kaus oranye).
+**c) Kasus pelanggaran kedua (Merah)** — tukar dengan print `Sandalsepatu kets biasa`, tahan diam.
 
 **Narasi:**
 
-> "Bonus: pekerja memakai **kaus oranye** — bukan rompi reflektif. Sistem kami dengan sengaja tidak menghitung kaus oranye sebagai rompi, jadi statusnya merah karena rompinya memang tidak ada. Ini yang membedakan kami: sistem dibuat kritis, bukan asal lulus."
+> "Kasus yang paling sering kami temui: pekerja memakai **sandal atau sepatu kets**, bukan sepatu safety. Sistem menandai sepatu/boot tidak terpenuhi dengan bukti jelas — keyakinan 0.94 — dan statusnya merah. Kaki adalah bagian yang paling sering cedera di proyek, jadi ini yang langsung kami tegur."
 
-**e) Tutup demo 1 (20 detik)** — sambil menunjukkan screenshot folder:
+**d) Kasus anti-salah-diagnosis (opsional, kalau waktu cukup)** — print `Kaus oranye tanpa rompi reflektif`.
 
-> "Kami juga menguji seluruh folder foto uji. Ringkasannya: 5 kasus pelanggaran terdeteksi benar, kasus tanpa orang dengan aman menunggu — sistem tidak panik saat tidak ada siapa-siapa. Total 11 foto uji, semua hasilnya konsisten."
+**Narasi:**
 
-> ⚠️ Catatan untukmu (bukan diucapkan): pekerja_proyek_desa hasil nyata = APD Lengkap LENGKAP, Badan Miring LENGKAP, Kacamata baca LENGKAP, Kaus oranye BELUM LENGKAP, Sandalsepatu BELUM LENGKAP, Tanpa Helm BELUM LENGKAP, Tanpa Orang MENUNGGU, Tanpa Rompi BELUM LENGKAP, Tanpa Sarung Tangan BELUM LENGKAP, Tanpa Sepatu LENGKAP, Topi biasa BELUM LENGKAP.
+> "Bonus: pekerja memakai **kaus oranye**, bukan rompi reflektif. Sistem kami dengan sengaja tidak menghitung kaus oranye sebagai rompi — statusnya merah karena rompinya memang tidak ada. Ini yang membedakan kami: sistem dibuat kritis, bukan asal lulus."
+
+**e) Tutup demo 1 (20 detik)** — layar dashboard + screenshot folder:
+
+> "Kami juga menguji seluruh folder foto uji. Ringkasannya: 5 kasus pelanggaran terdeteksi benar, kasus tanpa orang aman menunggu — sistem tidak panik saat tidak ada siapa-siapa. Total 11 foto uji, semua hasilnya konsisten."
+
+> ⚠️ Catatan untukmu (bukan diucapkan): kalau salah satu print gagal/ragu di live, jangan panik — cukup katakan "untuk yang ini saya tunjukkan hasil offline-nya" lalu buka screenshot hasil `uji_gambar.py`. Sudah disiapkan di Lampiran B.
 
 ---
 
@@ -142,6 +157,8 @@ Aturan cetak: **print besar, kualitas maksimal, jangan di-downscale**. Sebelum h
 > "Keputusan sistem tidak berhenti di layar. Kami integrasikan dengan **ESP32** — lampu tiga warna dan buzzer. Hijau untuk lengkap, kuning untuk belum pasti, merah untuk pelanggaran. Saat status berubah ke merah, buzzer berbunyi panjang; hijau memberi bunyi singkat sebagai konfirmasi.
 >
 > Kenapa ini penting? Karena pengawas tidak bisa terus melihat laptop. Dengan indikator fisik di pos cek, **peringatan datang ke lokasi pekerja itu sendiri** — intervensi bisa terjadi seketika."
+
+> 💡 Trik demo: kalau ESP32 terhubung via USB, jalankan `python -m safework` (bukan `noiot`) saat Demo 1 — lampu dan buzzer akan bereaksi **langsung** ke print A4 yang dipegang di depan kamera (hijau + beep untuk `APD Lengkap`, merah + beep panjang untuk `Tanpa Helm`). Ini paling berkesan. Kalau tidak terdeteksi otomatis, jalankan `python -m safework --serial COM5` (ganti sesuai port).
 
 **Visual:** foto/video demo lampu hijau→merah + bunyi buzzer (rekam pendek 20 detik untuk diputar di sini).
 
