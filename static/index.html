@@ -77,14 +77,22 @@ select:focus { border-color: var(--yellow); }
 #test { border-color: var(--yellow); color: var(--yellow); }
 #test:hover { background: var(--yellow); color: #000; }
 
-#manual-btns { display: inline-flex; gap: .3rem; margin-left: .3rem; }
-#manual-btns .btn { padding: .3rem .55rem; font-size: .72rem; }
-#manual-red    { border-color: var(--red);    color: #ffb3b3; }
-#manual-yellow { border-color: var(--yellow); color: var(--yellow); }
-#manual-green  { border-color: var(--green);  color: var(--green); }
-#manual-red:hover    { background: var(--red);    color: #000; }
-#manual-yellow:hover { background: var(--yellow); color: #000; }
-#manual-green:hover  { background: var(--green);  color: #000; }
+#manual-btns {
+  display: inline-flex; align-items: center; gap: .28rem;
+  margin-left: .35rem; padding: .22rem .4rem;
+  background: #171717; border: 1px solid var(--border); border-radius: 4px;
+}
+#manual-btns .dot {
+  width: 13px; height: 13px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.28);
+  opacity: .55; transition: opacity .15s, box-shadow .15s, transform .1s;
+  -webkit-appearance: none; appearance: none;
+}
+#manual-btns .dot.g { background: radial-gradient(circle at 35% 35%, #80ffb0, var(--green)); }
+#manual-btns .dot.y { background: radial-gradient(circle at 35% 35%, #ffe080, var(--amber)); }
+#manual-btns .dot.r { background: radial-gradient(circle at 35% 35%, #ff8080, var(--red)); }
+#manual-btns .dot:hover  { opacity: 1; box-shadow: 0 0 10px 2px rgba(255,255,255,.25); transform: scale(1.18); }
+#manual-btns .dot:active { transform: scale(.9); }
 
 /* ─── MAIN GRID ─── */
 .layout {
@@ -337,10 +345,10 @@ td.empty { color: var(--dim); font-style: italic; }
     <div id="nav-icons" class="nav-icons" title="APD wajib profil aktif"></div>
     <button id="edit-profile" class="btn" type="button">Atur</button>
     <button id="sound" class="btn" type="button" aria-pressed="true">Suara ON</button>
-    <div id="manual-btns" title="Tombol cadangan demo: paksa lampu + bunyi sesuai warna (tetap berbunyi meski Suara OFF). Untuk kejadian saat deteksi kamera sulit (cahaya dll).">
-      <button id="manual-red" class="btn" type="button">Merah</button>
-      <button id="manual-yellow" class="btn" type="button">Kuning</button>
-      <button id="manual-green" class="btn" type="button">Hijau</button>
+    <div id="manual-btns" title="Tombol cadangan demo (titik = set hasil sesuai warna): tetap berbunyi meski Suara OFF, untuk cadangan bila deteksi kamera sulit saat presentasi.">
+      <button id="manual-red" class="dot r" type="button" aria-label="Set hasil merah"></button>
+      <button id="manual-yellow" class="dot y" type="button" aria-label="Set hasil kuning"></button>
+      <button id="manual-green" class="dot g" type="button" aria-label="Set hasil hijau"></button>
     </div>
     <button id="test"  class="btn" type="button">Uji</button>
   </div>
