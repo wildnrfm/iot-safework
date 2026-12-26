@@ -8,10 +8,8 @@ from .base import Indicator, Lamp
 
 class VirtualIndicator(Indicator):
     """Menyimpan keadaan lampu. Dashboard membacanya lewat /api/state dan memainkan bunyi
-    setiap kali `beep_seq` bertambah: `beep_lamp` GREEN = 1x beep pendek, YELLOW = beep
-    lebih pendek, RED = beep panjang 3 detik. OFF dan FAULT tidak menaikkan `beep_seq`.
-    Setiap perintah status menaikkan `beep_seq` (hasil baru selalu berbunyi, meski statusnya
-    sama dengan sebelumnya), selaras dengan firmware ESP32."""
+    setiap kali `beep_seq` bertambah: `beep_lamp` GREEN = 1x beep pendek, RED = beep panjang 3 detik.
+    Kuning, OFF, dan FAULT tidak menaikkan `beep_seq` (diam)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -22,7 +20,7 @@ class VirtualIndicator(Indicator):
 
     def set_lamp(self, lamp: Lamp) -> None:
         with self._lock:
-            if lamp in (Lamp.GREEN, Lamp.YELLOW, Lamp.RED):
+            if lamp != self._lamp and lamp in (Lamp.GREEN, Lamp.RED):
                 self._beep_seq += 1
                 self._beep_lamp = lamp.value
             self._lamp = lamp

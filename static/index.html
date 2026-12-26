@@ -484,7 +484,7 @@ function stopBeep() {
   setTimeout(() => { try { osc.disconnect(); g.disconnect(); } catch {} }, 100);
 }
 
-// Hijau = 1x beep pendek 200ms; Kuning = beep singkat 150ms; Merah = beep panjang 3000ms.
+// Hijau = 1x beep pendek 200ms; Merah = beep panjang 3000ms; Kuning/FAULT = diam.
 function playBeep(sec) {
   if (!app.ctx || sec <= 0) return;
   stopBeep();
@@ -607,7 +607,6 @@ function render(s) {
   if (prevLamp!==null && prevLamp!==app.lastLamp && app.lastLamp!=='RED' && !app.testLamp) stopBeep();
   if (app.lastBeep!==null && ind.beep_seq!==app.lastBeep && app.sound) {
     if (ind.beep_lamp==='GREEN') playBeep(0.20);
-    else if (ind.beep_lamp==='YELLOW') playBeep(0.15);
     else if (ind.beep_lamp==='RED') playBeep(3.0);
   }
   app.lastBeep = ind.beep_seq;

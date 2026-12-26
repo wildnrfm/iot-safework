@@ -22,7 +22,7 @@ class Lamp(str, Enum):
 
 STATUS_TO_LAMP = {
     Status.COMPLETE: Lamp.GREEN,     # hijau => 1x beep pendek
-    Status.UNCERTAIN: Lamp.YELLOW,   # kuning => beep singkat (lebih pendek dari hijau)
+    Status.UNCERTAIN: Lamp.YELLOW,   # kuning => tanpa bunyi
     Status.INCOMPLETE: Lamp.RED,     # merah => beep panjang 3 detik setelah hasil dikonfirmasi
 }
 
@@ -30,7 +30,7 @@ STATUS_TO_LAMP = {
 class Indicator(ABC):
     @abstractmethod
     def set_lamp(self, lamp: Lamp) -> None:
-        """Nyalakan lampu sesuai perintah: hijau beep 1x, kuning beep singkat, merah beep panjang 3 detik."""
+        """Nyalakan lampu sesuai perintah: hijau beep 1x, kuning diam, merah beep panjang 3 detik."""
 
     def show_status(self, status: Optional[Status]) -> None:
         """Tampilkan status pemeriksaan; None (menunggu/memeriksa) mematikan lampu."""

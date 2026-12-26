@@ -2,11 +2,9 @@
   SAFEWORK AI - Firmware indikator (ESP32 DevKit)
 
   Tiga LED (merah, kuning, hijau) dan modul buzzer aktif 3-kaki (active-LOW).
-  Pola status: GREEN = LED hijau + 1x beep pendek, YELLOW = LED kuning + beep singkat,
+  Pola status: GREEN = LED hijau + 1x beep pendek, YELLOW = LED kuning tanpa bunyi,
   RED = LED merah + beep panjang 3 detik, FAULT = LED kuning berkedip tanpa bunyi.
-  Setiap perintah status (hasil baru) selalu berbunyi, meski statusnya sama dengan sebelumnya;
-  LED tidak berkedip untuk status yang sama. Dikendalikan laptop lewat USB Serial, 115200 baud,
-  satu perintah per baris:
+  Dikendalikan laptop lewat USB Serial, 115200 baud, satu perintah per baris:
 
       GREEN | YELLOW | RED | OFF | FAULT | TEST | PING
 
@@ -36,7 +34,6 @@ constexpr uint8_t PIN_BUZZER = 14;
 constexpr unsigned long LINK_TIMEOUT_MS = 5000;  // tanpa perintah selama ini => mode aman
 constexpr unsigned long BLINK_MS = 500;          // kedip kuning pada mode aman
 constexpr unsigned long GREEN_BEEP_MS = 200;     // hijau: 1x beep pendek
-constexpr unsigned long YELLOW_BEEP_MS = 150;    // kuning: beep singkat (lebih pendek dari hijau)
 constexpr unsigned long RED_BEEP_MS = 3000;      // merah: beep panjang setelah hasil dikonfirmasi
 constexpr unsigned long TEST_BEEP_MS = 250;      // bip singkat saat tombol Uji
 
@@ -95,26 +92,14 @@ void showLeds(Mode m) {
   }
 }
 
-// Bunyi sesuai status; dipakai setiap ada perintah status, meski statusnya sama (tiap perintah
-// = satu hasil pemeriksaan baru). OFF dan FAULT tidak berbunyi.
-void beepFor(Mode m) {
-  switch (m) {
-    case MODE_GREEN:  startBeep(GREEN_BEEP_MS);  break;
-    case MODE_YELLOW: startBeep(YELLOW_BEEP_MS); break;
-    case MODE_RED:    startBeep(RED_BEEP_MS);    break;
-    default:          startBeep(0);
-  }
-}
-
-// Status yang sama tidak mengubah LED, tetapi tetap berbunyi (hasil baru perlu terdengar).
+// Perintah yang sama berulang tidak mengulang bunyi (idempoten).
 void applyMode(Mode next) {
-  if (next == mode) {
-    beepFor(next);
-    return;
-  }
+  if (next == mode) return;
   mode = next;
   showLeds(mode);
-  beepFor(mode);
+  if (mode == MODE_GREEN) startBeep(GREEN_BEEP_MS);
+  else if (mode == MODE_RED) startBeep(RED_BEEP_MS);
+  else startBeep(0);  // kuning, OFF, dan FAULT tanpa bunyi
   if (mode == MODE_FAULT) {  // mulai berkedip segera: fase pertama = menyala
     blinkLit = false;
     lastBlinkMs = millis() - BLINK_MS;
