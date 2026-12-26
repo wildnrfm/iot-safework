@@ -63,7 +63,7 @@ def uji_otomatis(ser) -> int:
     urutan = [
         ("PING", 0.3, "Cek koneksi serial (balasan PONG)"),
         ("GREEN", 1.2, "LED Hijau (GPIO 27) menyala + buzzer beep 1x"),
-        ("YELLOW", 1.2, "LED Kuning (GPIO 26) menyala, buzzer diam"),
+        ("YELLOW", 1.2, "LED Kuning (GPIO 26) menyala + buzzer beep singkat"),
         ("RED", 3.4, "LED Merah (GPIO 25) menyala + buzzer panjang 3 detik"),
         ("OFF", 0.6, "Semua LED & buzzer mati"),
         ("TEST", 1.8, "Urutan TEST singkat (hijau -> kuning -> merah + 1x bip)"),

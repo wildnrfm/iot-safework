@@ -36,9 +36,11 @@ Pekerja (berdiri 1,5 - 2 m dari kamera)
 | Status | Lampu | Buzzer |
 | --- | --- | --- |
 | Hijau / Lengkap | LED hijau | 1× beep pendek (200 ms) |
-| Kuning / Tidak dapat dipastikan | LED kuning | Diam |
+| Kuning / Tidak dapat dipastikan | LED kuning | Beep singkat (150 ms) |
 | Merah / Belum lengkap | LED merah | Beep panjang 3 detik setelah hasil dikonfirmasi |
 | FAULT / mode aman | LED kuning berkedip | Diam |
+
+*Setiap hasil pemeriksaan baru selalu berbunyi, meski statusnya sama dengan hasil sebelumnya (selaras dengan indikator virtual di dashboard).*
 
 **Dua pengaman bawaan:**
 - **Kamera terputus > 3 detik** -> status `FAULT` (`CAM ERR`), ESP32 menyalakan kedip kuning.
@@ -88,7 +90,7 @@ Modul Buzzer 3-kaki (active-LOW):
    .\.venv\Scripts\python.exe scripts\test_iot.py
    ```
    *(Opsi: `--port COM6` untuk menentukan port manual, atau `--interaktif` untuk mengetik perintah `PING`, `GREEN`, `YELLOW`, `RED`, `FAULT`, `TEST`, `OFF` satu per satu.)*
-3. Hasil benar: `PING -> PONG`, `GREEN` (`GPIO 27` + beep 1x), `YELLOW` (`GPIO 26`, diam), `RED` (`GPIO 25` + buzzer panjang 3 detik), `OFF`, dan `TEST` (hijau -> kuning -> merah + 1x bip singkat) semua `[OK]`.
+3. Hasil benar: `PING -> PONG`, `GREEN` (`GPIO 27` + beep 1x), `YELLOW` (`GPIO 26` + beep singkat), `RED` (`GPIO 25` + buzzer panjang 3 detik), `OFF`, dan `TEST` (hijau -> kuning -> merah + 1x bip singkat) semua `[OK]`.
 
 ---
 

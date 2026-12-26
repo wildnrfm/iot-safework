@@ -50,22 +50,22 @@ class MappingTests(unittest.TestCase):
             v.show_status(status)
             self.assertEqual(v.info()["lamp"], lamp)
 
-    def test_bunyi_saat_pindah_ke_hijau_atau_merah_saja(self):
+    def test_setiap_status_berbunyi_termasuk_status_sama_dan_kuning(self):
         v = VirtualIndicator()
         v.set_lamp(Lamp.GREEN)
-        v.set_lamp(Lamp.GREEN)
-        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (1, "GREEN"))
-        v.set_lamp(Lamp.YELLOW)
+        v.set_lamp(Lamp.GREEN)          # hasil baru, status sama: tetap berbunyi
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (2, "GREEN"))
+        v.set_lamp(Lamp.YELLOW)         # kuning kini ikut berbunyi singkat
         v.set_lamp(Lamp.OFF)
-        self.assertEqual(v.info()["beep_seq"], 1)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (3, "YELLOW"))
         v.set_lamp(Lamp.RED)
         v.set_lamp(Lamp.RED)
-        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (2, "RED"))
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (5, "RED"))
         v.set_lamp(Lamp.OFF)
         v.set_lamp(Lamp.RED)
-        self.assertEqual(v.info()["beep_seq"], 3)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (6, "RED"))
         v.set_lamp(Lamp.GREEN)
-        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (4, "GREEN"))
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (7, "GREEN"))
 
     def test_uji_menaikkan_penghitung_uji(self):
         v = VirtualIndicator()

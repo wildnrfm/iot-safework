@@ -6,7 +6,7 @@ Hasil aplikasi adalah pengingat bagi pekerja, bukan pengganti penilaian risiko, 
 ## Status
 
 - 118 unit test lulus.
-- Pola indikator: **Hijau** = LED hijau + 1× beep pendek (0,2 dtk); **Kuning** = LED kuning tanpa bunyi; **Merah** = LED merah + beep panjang 3 dtk setelah hasil dikonfirmasi; **FAULT** = LED kuning berkedip tanpa bunyi. Di dashboard, suara mengikuti tombol **Suara**.
+- Pola indikator: **Hijau** = LED hijau + 1× beep pendek (0,2 dtk); **Kuning** = LED kuning + beep singkat (0,15 dtk); **Merah** = LED merah + beep panjang 3 dtk setelah hasil dikonfirmasi; **FAULT** = LED kuning berkedip tanpa bunyi. Setiap hasil pemeriksaan baru selalu berbunyi, meski statusnya sama dengan hasil sebelumnya. Di dashboard, suara mengikuti tombol **Suara**.
 - Mode simulasi `--fake` lulus untuk dashboard, stream MJPEG, profil, dan riwayat SQLite.
 - Mode uji gambar `--image PATH` dan `scripts/uji_gambar.py` berjalan tanpa kamera; status tetap mengikuti bukti deteksi model (bukan dipaksa Hijau).
 - Model bawaan CLI (`python -m safework`): `runs/ppe-v2-ft1/weights/best.pt` (YOLO11n fine-tune dari baseline `ppe-v1`, 14 kelas termasuk `mask` dan `no_mask`). Perintah singkat `safework` memakai model 6 kelas `runs/ppe6class-s-gpu/weights/best.pt` + model orang `runs/ppe-v2-ft1/weights/best.pt` bila tersedia.
