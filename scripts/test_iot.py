@@ -69,6 +69,7 @@ def uji_otomatis(ser) -> int:
         ("MUTE", 0.6, "MUTE: bunyi status dimatikan (LED tetap menyala)"),
         ("GREEN", 1.0, "GREEN saat MUTE: LED hijau menyala, buzzer TIDAK berbunyi"),
         ("TEST", 1.8, "TEST saat MUTE: urutan uji tetap berbunyi (1x bip)"),
+        ("GREEN!", 1.0, "GREEN! saat MUTE: tombol manual tetap berbunyi (bunyi paksa)"),
         ("UNMUTE", 0.6, "UNMUTE: bunyi status aktif kembali"),
         ("RED", 3.4, "RED setelah UNMUTE: LED merah + buzzer panjang 3 detik"),
     ]
@@ -85,7 +86,8 @@ def uji_otomatis(ser) -> int:
 
 def uji_interaktif(ser) -> int:
     """Mode interaktif untuk mengirim perintah manual satu per satu."""
-    print("Ketik perintah: GREEN | YELLOW | RED | FAULT | TEST | PING | MUTE | UNMUTE | OFF  (atau q untuk keluar)")
+    print("Ketik perintah: GREEN | YELLOW | RED | FAULT | TEST | PING | MUTE | UNMUTE | OFF")
+    print("  Tombol manual (bunyi paksa, tak peduli MUTE): GREEN! | YELLOW! | RED!  (atau q untuk keluar)")
     print("Catatan: bila diam > 5 detik tanpa perintah, ESP32 masuk kedip kuning (mode aman).")
     while True:
         try:
@@ -97,7 +99,7 @@ def uji_interaktif(ser) -> int:
             break
         if not cmd:
             continue
-        jeda = 1.7 if cmd == "TEST" else (3.4 if cmd == "RED" else 0.35)
+        jeda = 1.7 if cmd == "TEST" else (3.4 if cmd in {"RED", "RED!"} else 0.35)
         print("Balasan:", kirim_perintah(ser, cmd, tunggu=jeda) or "(kosong)")
     kirim_perintah(ser, "OFF", tunggu=0.2)
     return 0

@@ -42,6 +42,9 @@ class Indicator(ABC):
     def test(self) -> None:
         """Uji lampu dan buzzer."""
 
+    def manual(self, lamp: Lamp) -> None:
+        """Tombol cadangan demo: set lampu + bunyi paksa sesuai warna, tetap berbunyi meski Suara OFF."""
+
     def info(self) -> dict:
         """Status indikator untuk dashboard."""
         return {}
@@ -71,6 +74,9 @@ class MultiIndicator(Indicator):
 
     def test(self) -> None:
         self._each("test")
+
+    def manual(self, lamp: Lamp) -> None:
+        self._each("manual", lamp)
 
     def close(self) -> None:
         self._each("close")

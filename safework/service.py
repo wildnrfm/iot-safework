@@ -85,6 +85,10 @@ class Service:
     def test_indicator(self) -> None:
         self.indicator.test()
 
+    def manual_lamp(self, lamp) -> None:
+        """Tombol cadangan demo: set lampu + bunyi paksa (tetap berbunyi meski Suara OFF)."""
+        self.indicator.manual(lamp)
+
     def set_sound(self, enabled: bool) -> None:
         """Atur bunyi status (LED tetap menyala). Tombol Uji selalu berbunyi."""
         self.sound_enabled = bool(enabled)

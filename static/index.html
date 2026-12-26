@@ -77,6 +77,15 @@ select:focus { border-color: var(--yellow); }
 #test { border-color: var(--yellow); color: var(--yellow); }
 #test:hover { background: var(--yellow); color: #000; }
 
+#manual-btns { display: inline-flex; gap: .3rem; margin-left: .3rem; }
+#manual-btns .btn { padding: .3rem .55rem; font-size: .72rem; }
+#manual-red    { border-color: var(--red);    color: #ffb3b3; }
+#manual-yellow { border-color: var(--yellow); color: var(--yellow); }
+#manual-green  { border-color: var(--green);  color: var(--green); }
+#manual-red:hover    { background: var(--red);    color: #000; }
+#manual-yellow:hover { background: var(--yellow); color: #000; }
+#manual-green:hover  { background: var(--green);  color: #000; }
+
 /* ─── MAIN GRID ─── */
 .layout {
   display: grid;
@@ -328,6 +337,11 @@ td.empty { color: var(--dim); font-style: italic; }
     <div id="nav-icons" class="nav-icons" title="APD wajib profil aktif"></div>
     <button id="edit-profile" class="btn" type="button">Atur</button>
     <button id="sound" class="btn" type="button" aria-pressed="true">Suara ON</button>
+    <div id="manual-btns" title="Tombol cadangan demo: paksa lampu + bunyi sesuai warna (tetap berbunyi meski Suara OFF). Untuk kejadian saat deteksi kamera sulit (cahaya dll).">
+      <button id="manual-red" class="btn" type="button">Merah</button>
+      <button id="manual-yellow" class="btn" type="button">Kuning</button>
+      <button id="manual-green" class="btn" type="button">Hijau</button>
+    </div>
     <button id="test"  class="btn" type="button">Uji</button>
   </div>
 </nav>
@@ -840,6 +854,9 @@ function init() {
     adminFetch('/api/indicator/sound',{method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({enabled: app.sound})}).catch(()=>{});
   });
+  $('#manual-green').addEventListener('click',  () => manualLamp('GREEN'));
+  $('#manual-yellow').addEventListener('click', () => manualLamp('YELLOW'));
+  $('#manual-red').addEventListener('click',    () => manualLamp('RED'));
   $('#video').addEventListener('error', () =>
     setTimeout(()=>{ $('#video').src='/stream.mjpg?ts='+Date.now(); }, 2000));
   loadProfiles().catch(()=>{});
@@ -851,6 +868,18 @@ function init() {
 function ensureCtx() {
   if (!app.ctx) app.ctx = new (window.AudioContext||window.webkitAudioContext)();
   if (app.ctx.state === 'suspended') app.ctx.resume();
+}
+
+// Tombol cadangan demo: set lampu + bunyi paksa di ESP32 & browser (tetap berbunyi meski
+// Suara OFF, seperti tombol Uji). Durasi sama dengan firmware: hijau 200ms, kuning 150ms, merah 3s.
+const MANUAL_BEEP = { GREEN:0.20, YELLOW:0.15, RED:3.0 };
+async function manualLamp(lamp) {
+  ensureCtx();
+  const r = await adminFetch('/api/indicator/manual',{method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({lamp})}).catch(()=>null);
+  if (!r || !r.ok) return;
+  setLamp(lamp);
+  playBeep(MANUAL_BEEP[lamp] || 0.20);
 }
 
 function updateSoundBtn() {

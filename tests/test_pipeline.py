@@ -107,6 +107,23 @@ class PipelineTests(unittest.TestCase):
             virtual.test()
             self.assertEqual(virtual.info()["test_seq"], 1)          # Uji tetap berbunyi
 
+    def test_tombol_manual_mengirim_lampu_dan_tidak_bisa_sembarang_warna(self):
+        from fastapi.testclient import TestClient
+
+        tmp, svc, virtual = build(SyntheticSource(64, 64), lambda p: ScriptedDetector(p.active))
+        self.addCleanup(tmp.cleanup)
+        app = create_app(svc)
+
+        with TestClient(app) as client:
+            self.assertEqual(client.post("/api/indicator/manual", json={"lamp": "GREEN"}).status_code, 401)
+            ok = client.post("/api/indicator/manual", json={"lamp": "GREEN"},
+                             headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(virtual.info()["lamp"], "GREEN")
+            bad = client.post("/api/indicator/manual", json={"lamp": "FAULT"},
+                              headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(bad.status_code, 422)
+
     def test_simulasi_menghasilkan_riwayat_lampu_dan_video(self):
         tmp, svc, virtual = build(SyntheticSource(320, 180),
                                   lambda p: ScriptedDetector(p.active, present_seconds=1.5, gap_seconds=0.6))

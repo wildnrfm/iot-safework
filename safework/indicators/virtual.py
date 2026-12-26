@@ -34,6 +34,12 @@ class VirtualIndicator(Indicator):
         with self._lock:
             self._test_seq += 1
 
+    def manual(self, lamp: Lamp) -> None:
+        # Tombol cadangan demo: set lampu tanpa menaikkan beep_seq (browser memainkan bunyi
+        # sendiri saat klik, agar tetap berbunyi meski tombol Suara OFF - seperti tombol Uji).
+        with self._lock:
+            self._lamp = lamp
+
     def info(self) -> dict:
         with self._lock:
             return {"lamp": self._lamp.value, "beep_seq": self._beep_seq,

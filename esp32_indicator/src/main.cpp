@@ -5,10 +5,11 @@
   Pola status: GREEN = LED hijau + 1x beep pendek, YELLOW = LED kuning tanpa bunyi,
   RED = LED merah + beep panjang 3 detik, FAULT = LED kuning berkedip tanpa bunyi.
   Perintah MUTE mematikan bunyi status (LED tetap menyala) sampai UNMUTE; tombol Uji (TEST)
-  selalu berbunyi meski dalam keadaan MUTE. Dikendalikan laptop lewat USB Serial, 115200 baud,
-  satu perintah per baris:
+  dan tombol manual (GREEN!/YELLOW!/RED!) selalu berbunyi meski dalam keadaan MUTE.
+  Dikendalikan laptop lewat USB Serial, 115200 baud, satu perintah per baris:
 
       GREEN | YELLOW | RED | OFF | FAULT | TEST | PING | MUTE | UNMUTE
+      GREEN! | YELLOW! | RED!   (tombol manual: set lampu + bunyi paksa)
 
   Balasan ke laptop: READY (saat boot), OK, PONG, ERR.
 
@@ -36,6 +37,7 @@ constexpr uint8_t PIN_BUZZER = 14;
 constexpr unsigned long LINK_TIMEOUT_MS = 5000;  // tanpa perintah selama ini => mode aman
 constexpr unsigned long BLINK_MS = 500;          // kedip kuning pada mode aman
 constexpr unsigned long GREEN_BEEP_MS = 200;     // hijau: 1x beep pendek
+constexpr unsigned long YELLOW_BEEP_MS = 150;    // kuning: bunyi singkat (khusus tombol manual)
 constexpr unsigned long RED_BEEP_MS = 3000;      // merah: beep panjang setelah hasil dikonfirmasi
 constexpr unsigned long TEST_BEEP_MS = 250;      // bip singkat saat tombol Uji
 
@@ -109,6 +111,17 @@ void applyMode(Mode next) {
   }
 }
 
+// Tombol manual cadangan demo (GREEN!/YELLOW!/RED!): set lampu + bunyi paksa sesuai warna,
+// tidak terpengaruh MUTE dan tidak idempoten (setiap klik selalu berbunyi), seperti tombol Uji.
+void manualMode(Mode next) {
+  mode = next;
+  showLeds(mode);
+  if (next == MODE_GREEN) startBeep(GREEN_BEEP_MS);
+  else if (next == MODE_YELLOW) startBeep(YELLOW_BEEP_MS);
+  else if (next == MODE_RED) startBeep(RED_BEEP_MS);
+  else startBeep(0);
+}
+
 // Uji singkat: hijau, kuning, merah + bip singkat, lalu kembali ke keadaan semula (+-1,5 detik).
 // Pola ini hanya untuk memastikan LED dan buzzer bekerja; status merah normal berbunyi 3 detik.
 void runTest() {
@@ -142,6 +155,9 @@ void handleCommand(const char *cmd) {
   else if (strcmp(cmd, "RED") == 0) applyMode(MODE_RED);
   else if (strcmp(cmd, "OFF") == 0) applyMode(MODE_OFF);
   else if (strcmp(cmd, "FAULT") == 0) applyMode(MODE_FAULT);
+  else if (strcmp(cmd, "GREEN!") == 0) manualMode(MODE_GREEN);   // tombol manual: bunyi paksa
+  else if (strcmp(cmd, "YELLOW!") == 0) manualMode(MODE_YELLOW);
+  else if (strcmp(cmd, "RED!") == 0) manualMode(MODE_RED);
   else if (strcmp(cmd, "TEST") == 0) runTest();           // TEST selalu berbunyi, meski MUTE
   else if (strcmp(cmd, "MUTE") == 0) soundEnabled = false;
   else if (strcmp(cmd, "UNMUTE") == 0) soundEnabled = true;

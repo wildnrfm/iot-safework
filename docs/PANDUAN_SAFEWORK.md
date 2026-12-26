@@ -154,6 +154,7 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 | 5 | Buzzer fisik | Klik tombol **Uji** di kanan atas | Buzzer (`GPIO 14`) berbunyi 1x singkat (250 ms) saat LED merah menyala, lalu diam *(uji singkat; status merah normal berbunyi panjang 3 detik)* | `[ ]` |
 | 6 | Suara di browser | Klik tombol **Suara** (berubah menjadi **Suara ON**), lalu klik **Uji** | Speaker laptop ikut berbunyi bip singkat *(Uji selalu berbunyi, meski Suara OFF)* | `[ ]` |
 | 6b | Tombol **Suara OFF** mematikan buzzer fisik | Klik tombol **Suara** hingga berubah jadi **Suara**, lalu minta sistem memeriksa (atau pindahkan lampu ke merah/kuning/hijau) | Buzzer **tidak berbunyi** untuk hasil apa pun; LED tetap menyala. Klik **Uji** → buzzer tetap berbunyi | `[ ]` |
+| 6c | Tombol cadangan **Merah/Kuning/Hijau** | Pastikan **Suara OFF**, klik **Hijau** lalu **Merah** lalu **Kuning** di kanan atas *(masukkan token jika diminta)* | LED & buzzer **tetap berbunyi** sesuai warna (hijau beep pendek, kuning beep singkat, merah beep panjang 3 dtk) meski Suara OFF — cadangan bila deteksi kamera sulit saat demo | `[ ]` |
 | 7 | Ganti profil | Ubah dropdown **Profil** | Daftar APD di panel kanan langsung berubah | `[ ]` |
 | 8 | Atur profil | Klik **Atur**, ubah/tambah profil, klik **Simpan & Aktifkan** | Profil tersimpan ke `data/profiles.json` dan langsung aktif | `[ ]` |
 | 9 | Ringkasan & CSV | Selesaikan minimal 1 pemeriksaan, cek panel kanan bawah | Angka **Ringkasan** & **Riwayat** bertambah; **Unduh CSV** mengunduh file | `[ ]` |

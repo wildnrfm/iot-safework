@@ -10,9 +10,12 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .indicators import Lamp
 from .service import Service
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+MANUAL_LAMPS = {"GREEN", "YELLOW", "RED"}
 
 
 class RuleIn(BaseModel):
@@ -33,6 +36,10 @@ class ActiveIn(BaseModel):
 
 class SoundIn(BaseModel):
     enabled: bool
+
+
+class ManualIn(BaseModel):
+    lamp: str
 
 
 def create_app(service: Service) -> FastAPI:
@@ -109,6 +116,14 @@ def create_app(service: Service) -> FastAPI:
         require_admin(x_admin_token)
         service.set_sound(body.enabled)
         return {"ok": True, "sound": service.sound_enabled}
+
+    @app.post("/api/indicator/manual")
+    def post_indicator_manual(body: ManualIn, x_admin_token: Optional[str] = Header(default=None)):
+        require_admin(x_admin_token)
+        if body.lamp not in MANUAL_LAMPS:
+            raise HTTPException(status_code=422, detail="lamp harus GREEN, YELLOW, atau RED.")
+        service.manual_lamp(Lamp(body.lamp))
+        return {"ok": True, "lamp": body.lamp}
 
     @app.get("/stream.mjpg")
     def stream():

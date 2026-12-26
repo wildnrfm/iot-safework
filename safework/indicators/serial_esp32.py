@@ -2,12 +2,13 @@
 
 Protokol (ASCII, satu perintah per baris, 115200 baud):
     laptop -> ESP32 : GREEN | YELLOW | RED | OFF | FAULT | TEST | PING | MUTE | UNMUTE
+                      GREEN! | YELLOW! | RED!   (tombol manual: set lampu + bunyi paksa)
     ESP32 -> laptop : READY (saat boot) | OK | PONG | ERR
 PING dikirim berkala sebagai heartbeat. Bila ESP32 tidak menerima apa pun beberapa detik,
 ia masuk mode aman (kuning berkedip) agar lampu hijau lama tidak menyesatkan.
 
 MUTE/UNMUTE mengontrol bunyi status di sisi ESP32 (LED tetap menyala); tombol Uji (TEST)
-selalu berbunyi meski dalam keadaan MUTE.
+dan tombol manual (GREEN!/YELLOW!/RED!) selalu berbunyi meski dalam keadaan MUTE.
 """
 from __future__ import annotations
 
@@ -74,6 +75,14 @@ class SerialIndicator(Indicator):
         with self._lock:
             if self._ser is not None:
                 self._send("TEST")
+
+    def manual(self, lamp: Lamp) -> None:
+        # Tombol cadangan demo: perintah dengan tanda "!" = set lampu + bunyi paksa
+        # (tidak terpengaruh MUTE), seperti TEST.
+        with self._lock:
+            self._lamp = lamp
+            if self._ser is not None:
+                self._send(lamp.value + "!")
 
     def set_sound(self, enabled: bool) -> None:
         with self._lock:

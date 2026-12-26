@@ -87,6 +87,14 @@ class MappingTests(unittest.TestCase):
         v.test()                                            # Uji selalu berbunyi meski mute
         self.assertEqual(v.info()["test_seq"], 1)
 
+    def test_manual_set_lampu_tanpa_menaikkan_penghitung_bunyi(self):
+        v = VirtualIndicator()
+        v.manual(Lamp.GREEN)
+        self.assertEqual(v.info()["lamp"], "GREEN")
+        self.assertEqual(v.info()["beep_seq"], 0)   # browser memainkan bunyi sendiri saat klik
+        v.manual(Lamp.RED)
+        self.assertEqual(v.info()["lamp"], "RED")
+
     def test_kegagalan_satu_indikator_tidak_mengganggu_yang_lain(self):
         class Rusak(Indicator):
             def set_lamp(self, lamp):
@@ -162,6 +170,16 @@ class SerialIndicatorTests(unittest.TestCase):
         self.ports[0].fail_writes = True
         self.assertTrue(wait_for(lambda: len(self.ports) >= 2))
         self.assertTrue(wait_for(lambda: "MUTE" in self.ports[1].writes))
+
+    def test_manual_mengirim_perintah_paksa_ke_esp32(self):
+        ind = self.make()
+        self.assertTrue(wait_for(lambda: ind.connected))
+        ind.manual(Lamp.GREEN)
+        self.assertTrue(wait_for(lambda: "GREEN!" in self.ports[0].writes))
+        ind.manual(Lamp.YELLOW)
+        self.assertTrue(wait_for(lambda: "YELLOW!" in self.ports[0].writes))
+        ind.manual(Lamp.RED)
+        self.assertTrue(wait_for(lambda: "RED!" in self.ports[0].writes))
 
 
 if __name__ == "__main__":
