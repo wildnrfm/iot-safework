@@ -10,14 +10,17 @@
 ## Persiapan (sebelum naik panggung)
 
 - Buka terminal di folder proyek.
-- **Demo utama = kamera live + print A4**: tancapkan webcam, jalankan `python -m safework noiot`, buka dashboard di browser, lalu lakukan **tes WAJIB** tiap print A4 (lihat bagian "Persiapan kamera & tes WAJIB" di bawah).
+- **Demo utama = kamera live + print A4 (mode lengkap web+AI+IoT)**: tancapkan webcam **dan ESP32 via USB**, jalankan `python -m safework`, buka dashboard di browser, lalu lakukan **tes WAJIB** tiap print A4 (lihat bagian "Persiapan kamera & tes WAJIB" di bawah).
 - Praktik 2–3 kali penuh: pegang print → tunggu ±5 detik → hasil → ganti print.
 - **Backup rencana demo**: siapkan tangkapan layar hasil `uji_gambar.py` (folder mode) untuk tiap profil. Kalau demo live error/lambat, tunjukkan screenshot itu sambil bilang: "ini hasil yang kami jalankan tadi saat persiapan".
 
 Perintah yang dipakai saat praktik & fallback:
 
 ```powershell
-# LIVE kamera (demo utama) — dashboard otomatis terbuka di browser
+# LIVE kamera + IoT (demo utama, dengan ESP32) — dashboard otomatis terbuka di browser
+.\.venv\Scripts\python.exe -m safework
+
+# LIVE kamera TANPA IoT (fallback kalau ESP32 tidak ikut dibawa)
 .\.venv\Scripts\python.exe -m safework noiot
 
 # OFFLINE (fallback/tes, hasil konsisten tanpa kamera)
@@ -55,7 +58,7 @@ Urut dari paling tahan — semua sudah diverifikasi skor keyakinannya:
 - Bawa **3–5 lembar** paling atas di atas + beberapa cadangan.
 
 **Persiapan kamera & tes WAJIB sebelum hari-H:**
-1. Tancapkan webcam, jalankan `python -m safework noiot`, buka dashboard di browser.
+1. Tancapkan webcam (+ ESP32 via USB), jalankan `python -m safework`, buka dashboard di browser.
 2. Pegang print `APD Lengkap` ~30–40 cm di depan kamera, tegak dan rata, jangan miring.
 3. Tunggu **±5 detik** diam → lampu/status harus **hijau**. Ulangi dengan `Tanpa Helm` → **merah**.
 4. Kalau status salah/berubah-ubah: atur jarak, pencahayaan (tambah lampu di depan print, hindari cahaya dari belakang), atau posisi print. Ulangi sampai stabil.
@@ -95,7 +98,7 @@ Urut dari paling tahan — semua sudah diverifikasi skor keyakinannya:
 
 **Mode: LIVE kamera + print A4** (fallback offline ada di Lampiran B).
 
-Sebelum segmen ini: `python -m safework noiot` sudah jalan, dashboard terbuka di browser, webcam menyala. Print A4 diletakkan dalam jangkauan tangan.
+Sebelum segmen ini: `python -m safework` (web + kamera + IoT) sudah jalan, dashboard terbuka di browser, webcam menyala, ESP32 terhubung. Print A4 diletakkan dalam jangkauan tangan.
 
 **a) Kasus lengkap (Hijau)** — pegang print `APD Lengkap` di depan kamera, tahan diam.
 
