@@ -256,7 +256,7 @@ select:focus { border-color: var(--yellow); }
 .summary-section dd { font-family: 'JetBrains Mono', monospace; color: var(--text); text-align: right; }
 
 .history-section {
-  border-top: 1px solid var(--border); padding: .75rem .9rem;
+  border-top: 1px solid var(--border); margin-top: clamp(1rem, 4vh, 2rem); padding: .75rem .9rem;
   display: flex; flex-direction: column; gap: .4rem; max-height: 165px; overflow-y: auto;
 }
 .history-section::-webkit-scrollbar { width: 4px; }
