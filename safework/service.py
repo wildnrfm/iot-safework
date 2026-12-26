@@ -5,10 +5,11 @@ from __future__ import annotations
 import hmac
 from typing import Iterator, Optional
 
-from .indicators import Indicator
+from .indicators import Indicator, Lamp
 from .labels import APD_ITEMS, ITEM_NAMES_ID
 from .profiles import ProfileStore
 from .runner import Runner
+from .schemas import Requirement, Status
 from .storage import HistoryStore
 
 
@@ -23,6 +24,8 @@ class Service:
         self.admin_token = admin_token
         self.retention_days = retention_days
         self.sound_enabled = True
+        self.manual_result: Optional[dict] = None   # status palsu dari tombol manual
+        self._prev_real_phase = ""                  # fase nyata sebelumnya (untuk deteksi hasil sungguhan)
 
     # ------------------------------------------------------------------ siklus hidup
     def start(self) -> None:
@@ -44,6 +47,24 @@ class Service:
         state = self.runner.state()
         state["mode"] = self.mode
         state["sound"] = self.sound_enabled
+        real_phase = state.get("phase")
+        if self.manual_result is not None:
+            # Hasil sungguhan (transisi memeriksa -> hasil) mengambil alih tampilan.
+            if self._prev_real_phase == "memeriksa" and real_phase == "hasil":
+                self.manual_result = None
+            else:
+                state["phase"] = "hasil"
+                state["status"] = self.manual_result["status"]
+                state["headline"] = self.manual_result["headline"]
+                state["detail"] = self.manual_result["detail"]
+                if self.manual_result["items"] is not None:
+                    state["items"] = self.manual_result["items"]
+                if self.manual_result["lamp"] == "RED":
+                    missing = [i["name"] for i in (state.get("items") or [])
+                               if i.get("requirement") == "wajib" and i.get("state") == "tidak_terpenuhi"]
+                    state["detail"] = (("Lengkapi: " + ", ".join(missing) + ".")
+                                       if missing else "Pemeriksaan visual belum terpenuhi.")
+        self._prev_real_phase = real_phase
         return state
 
     def profiles_payload(self) -> dict:
@@ -86,8 +107,45 @@ class Service:
         self.indicator.test()
 
     def manual_lamp(self, lamp) -> None:
-        """Tombol cadangan demo: set lampu + bunyi paksa (tetap berbunyi meski Suara OFF)."""
+        """Tombol cadangan demo: set lampu + bunyi paksa (tetap berbunyi meski Suara OFF)
+        dan tampilkan status palsu di dashboard.
+        - HIJAU: wajib tercentang, opsional tidak, status Lengkap.
+        - KUNING: semua tidak dapat dipastikan.
+        - MERAH: item mengikuti deteksi kamera saat ini, status tetap Belum Lengkap."""
+        if not isinstance(lamp, Lamp):
+            lamp = Lamp(lamp)
         self.indicator.manual(lamp)
+        self.manual_result = self._build_manual_result(lamp.value)
+        self._prev_real_phase = self.runner.state().get("phase", "")
+
+    def _build_manual_result(self, lamp: str) -> dict:
+        profile = self.profiles.active()
+        items: Optional[list] = [] if lamp in ("GREEN", "YELLOW") else None
+        if lamp == "GREEN":
+            for rule in profile.rules:
+                if rule.requirement == Requirement.NOT_NEEDED:
+                    continue  # "tidak diperlukan" tidak muncul di daftar
+                state = ("terpenuhi" if rule.requirement == Requirement.REQUIRED else "menunggu")
+                items.append({"item": rule.item, "name": ITEM_NAMES_ID.get(rule.item, rule.item),
+                              "requirement": rule.requirement.value, "state": state, "reason": ""})
+            return {"lamp": lamp, "status": Status.COMPLETE.value,
+                    "headline": "Lengkap", "detail": "Pemeriksaan visual terpenuhi.", "items": items}
+        if lamp == "YELLOW":
+            for rule in profile.rules:
+                if rule.requirement == Requirement.NOT_NEEDED:
+                    continue
+                items.append({"item": rule.item, "name": ITEM_NAMES_ID.get(rule.item, rule.item),
+                              "requirement": rule.requirement.value,
+                              "state": "tidak_dapat_dipastikan", "reason": ""})
+            return {"lamp": lamp, "status": Status.UNCERTAIN.value,
+                    "headline": "Tidak dapat dipastikan",
+                    "detail": "Tidak terlihat jelas. Perbaiki posisi atau pencahayaan, "
+                              "atau minta pendamping memeriksa.",
+                    "items": items}
+        # RED: item mengikuti deteksi kamera saat ini; status tetap belum lengkap.
+        return {"lamp": lamp, "status": Status.INCOMPLETE.value,
+                "headline": "Belum lengkap", "detail": "Pemeriksaan visual belum terpenuhi.",
+                "items": None}
 
     def set_sound(self, enabled: bool) -> None:
         """Atur bunyi status (LED tetap menyala). Tombol Uji selalu berbunyi."""

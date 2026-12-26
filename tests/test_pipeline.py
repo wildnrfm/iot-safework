@@ -124,6 +124,77 @@ class PipelineTests(unittest.TestCase):
                               headers={"X-Admin-Token": "rahasia"})
             self.assertEqual(bad.status_code, 422)
 
+    def test_tombol_manual_mengubah_status_dan_daftar_apd(self):
+        from fastapi.testclient import TestClient
+
+        # present_seconds=0 -> kamera tidak pernah mendeteksi orang, status palsu bertahan.
+        tmp, svc, _ = build(SyntheticSource(64, 64),
+                            lambda p: ScriptedDetector(p.active, present_seconds=0))
+        self.addCleanup(tmp.cleanup)
+        svc.profiles.set_active("pekerja-proyek-desa")   # helm/vest/sepatu/sarung wajib, kacamata opsional
+        app = create_app(svc)
+
+        with TestClient(app) as client:
+            green = client.post("/api/indicator/manual", json={"lamp": "GREEN"},
+                                headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(green.status_code, 200)
+            st = client.get("/api/state").json()
+            self.assertEqual((st["phase"], st["status"], st["headline"]), ("hasil", "lengkap", "Lengkap"))
+            by_item = {i["item"]: (i["state"], i["requirement"]) for i in st["items"]}
+            self.assertEqual(by_item["helmet"], ("terpenuhi", "wajib"))
+            self.assertEqual(by_item["goggles"], ("menunggu", "opsional"))  # opsional tak dicentang
+            self.assertNotIn("mask", by_item)
+
+            red = client.post("/api/indicator/manual", json={"lamp": "RED"},
+                              headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(red.status_code, 200)
+            st2 = client.get("/api/state").json()
+            self.assertEqual((st2["phase"], st2["status"], st2["headline"]),
+                             ("hasil", "belum_lengkap", "Belum lengkap"))
+
+    def test_status_palsu_bersih_saat_hasil_sungguhan_keluar(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        profiles = ProfileStore(Path(tmp.name) / "profiles.json")
+        history = HistoryStore(":memory:")
+        ind = VirtualIndicator()
+
+        class StubRunner:
+            def __init__(self):
+                self.indicator = ind
+                self.phase = "menunggu"
+
+            def state(self):
+                return {"phase": self.phase, "status": None, "headline": "Menunggu pekerja",
+                        "detail": "-", "items": [], "profile": {"id": "p", "name": "P"},
+                        "indicator": self.indicator.info()}
+
+            @property
+            def stopped(self):
+                return True
+
+            def start(self):
+                pass
+
+            def stop(self):
+                pass
+
+            def request_stop(self):
+                pass
+
+            def wait_for_frame(self, after_id, timeout=1.0):
+                return after_id, None
+
+        svc = Service(StubRunner(), profiles, history, MultiIndicator([ind]), mode="simulasi")
+        svc.manual_lamp("GREEN")
+        self.assertEqual(svc.state()["status"], "lengkap")
+        svc.runner.phase = "memeriksa"                 # deteksi nyata mulai
+        svc.state()
+        svc.runner.phase = "hasil"                     # hasil sungguhan final
+        st = svc.state()
+        self.assertIsNone(svc.manual_result)           # status palsu dibersihkan
+        self.assertNotEqual(st["status"], "lengkap")   # hasil nyata (None) mengambil alih
+
     def test_simulasi_menghasilkan_riwayat_lampu_dan_video(self):
         tmp, svc, virtual = build(SyntheticSource(320, 180),
                                   lambda p: ScriptedDetector(p.active, present_seconds=1.5, gap_seconds=0.6))
