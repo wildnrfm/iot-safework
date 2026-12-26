@@ -24,7 +24,7 @@
         },
         {
           "item": "goggles",
-          "requirement": "wajib"
+          "requirement": "opsional"
         },
         {
           "item": "mask",
@@ -55,11 +55,11 @@
         },
         {
           "item": "goggles",
-          "requirement": "wajib"
+          "requirement": "opsional"
         },
         {
           "item": "mask",
-          "requirement": "opsional"
+          "requirement": "tidak_diperlukan"
         }
       ]
     }
