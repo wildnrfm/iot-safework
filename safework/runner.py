@@ -1,8 +1,8 @@
 """Pipeline utama: kamera -> deteksi -> evaluator -> pos cek -> indikator, riwayat, dan stream video.
 
 Pembacaan kamera dan pratinjau video dipisah dari loop inferensi: video tetap mengalir pada
-target FPS walau model YOLO di CPU hanya sanggup beberapa evaluasi per detik. Kotak deteksi dan
-status terakhir digambar di atas frame terbaru; status/lampu diperbarui setiap inferensi selesai.
+target FPS walau model YOLO di CPU hanya sanggup beberapa evaluasi per detik. Kotak deteksi
+digambar di atas frame terbaru; status/lampu diperbarui setiap inferensi selesai.
 """
 from __future__ import annotations
 

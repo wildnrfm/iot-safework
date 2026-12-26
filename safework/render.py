@@ -1,25 +1,14 @@
-"""Gambar kotak deteksi dan status pada frame untuk stream dashboard. Membutuhkan OpenCV."""
+"""Gambar kotak deteksi pada frame untuk stream dashboard. Membutuhkan OpenCV."""
 from __future__ import annotations
 
 from .checkpoint import Snapshot
-from .schemas import Detection, Phase, Status
+from .schemas import Detection
 
 # Warna BGR
 NAVY = (93, 54, 23)
 GREEN = (77, 115, 38)
 RED = (60, 60, 200)
 AMBER = (30, 160, 230)
-GRAY = (110, 110, 110)
-
-
-def band_color(snap: Snapshot) -> tuple[int, int, int]:
-    if snap.phase == Phase.RESULT:
-        return {Status.COMPLETE: GREEN, Status.INCOMPLETE: RED, Status.UNCERTAIN: AMBER}[snap.status]
-    if snap.phase == Phase.FAULT:
-        return RED
-    if snap.phase == Phase.CHECKING:
-        return NAVY
-    return GRAY
 
 
 def draw_overlay(frame, detections: list[Detection], headline: str, snap: Snapshot, used=(), subject_box=None,
@@ -51,11 +40,9 @@ def draw_overlay(frame, detections: list[Detection], headline: str, snap: Snapsh
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3 if strong else 1)
         label = f"{d.label} {d.conf:.2f}"
         (tw, th), base = cv2.getTextSize(label, font, 0.55, 2)
-        bottom = max(y1, 44 + th + base + 4)       # di atas kotak; bila mentok, di bawah pita status
+        bottom = max(y1, th + base + 4)            # di atas kotak; tetap di dalam frame
         cv2.rectangle(frame, (x1, bottom - th - base - 4), (x1 + tw + 8, bottom), color if strong else (90, 90, 90), -1)
         cv2.putText(frame, label, (x1 + 4, bottom - base - 2), font, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
-    cv2.rectangle(frame, (0, 0), (frame.shape[1], 44), band_color(snap), -1)
-    cv2.putText(frame, headline, (14, 31), font, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
     if debug:
         cv2.putText(frame, "DEBUG: kotak tebal = dipakai sebagai bukti, tipis abu-abu = diabaikan",
                     (10, frame.shape[0] - 12), font, 0.5, (255, 255, 255), 1, cv2.LINE_AA)

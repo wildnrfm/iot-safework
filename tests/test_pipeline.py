@@ -502,6 +502,7 @@ class PipelineTests(unittest.TestCase):
         px = lambda f, x, y: tuple(int(v) for v in f[y, x])  # noqa: E731
         dipakai = np.zeros((360, 640, 3), dtype=np.uint8)
         draw_overlay(dipakai, [det], "Menunggu pekerja", snap, used=[det])
+        self.assertEqual(px(dipakai, 500, 10), (0, 0, 0))    # pita status tidak lagi menutupi video
         self.assertEqual(px(dipakai, 205, 148), GREEN)          # latar label berwarna kelas
         self.assertEqual(px(dipakai, 201, 200), GREEN)          # garis tebal (3 piksel)
         diabaikan = np.zeros((360, 640, 3), dtype=np.uint8)
