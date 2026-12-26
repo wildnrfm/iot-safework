@@ -79,7 +79,7 @@ def _arg_default(args: list[str]) -> list[str]:
     imgsz = "960" if _profil_mewajibkan_mask(args) else "640"
     defaults = [
         "--camera", "0", "--mirror",
-        "--imgsz", imgsz, "--person-imgsz", "480",
+        "--imgsz", imgsz, "--person-imgsz", "640",
         "--confirm-frames", "2", "--violation-votes", "2",
         "--window-seconds", "5", "--violation-seconds", "3",
         "--check-seconds", "8", "--min-check-seconds", "0.2",

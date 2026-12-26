@@ -25,7 +25,7 @@ class Settings:
     port: int = 8000
     access_log: bool = False               # log tiap permintaan HTTP; dashboard polling 2x/detik, jadi mati bawaan
     conf: float = 0.25                     # ambang minimum keluaran model
-    conf_person: float = 0.5
+    conf_person: float = 0.35   # lebih rendah: deteksi orang pada foto dicetak/kamera murah masih lolos
     conf_pos: float = 0.5                  # APD terpasang: ketat, karena salah hijau berbahaya
     conf_pos_items: dict = field(default_factory=dict)  # override conf_pos per item, mis. {"vest": 0.94}
     conf_neg: float = 0.35                 # "tidak dipakai": lebih longgar (recall model rendah), dijaga pemungutan suara

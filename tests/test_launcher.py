@@ -57,7 +57,8 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(kode, 0)
         self.assertEqual(Path(s.weights), self.weights)
         self.assertEqual(Path(s.person_weights), self.person)
-        self.assertEqual((s.camera_index, s.mirror, s.imgsz, s.person_imgsz), (0, True, 640, 480))
+        self.assertEqual((s.camera_index, s.mirror, s.imgsz, s.person_imgsz), (0, True, 640, 640))
+        self.assertEqual(s.conf_person, 0.35)
         self.assertEqual((s.confirm_frames, s.violation_votes, s.window_seconds, s.violation_seconds),
                          (2, 2, 5.0, 3.0))
         self.assertEqual((s.check_seconds, s.min_check_seconds, s.hold_seconds, s.absent_seconds),
