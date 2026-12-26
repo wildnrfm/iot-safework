@@ -9,6 +9,7 @@ from safework.fakes import ScriptedDetector, SyntheticSource
 from safework.indicators import MultiIndicator, VirtualIndicator
 from safework.profiles import ProfileStore
 from safework.runner import Runner, RunnerConfig
+from safework.schemas import Status
 from safework.service import Service
 from safework.storage import HistoryStore
 from safework.app import create_app
@@ -87,6 +88,24 @@ class PipelineTests(unittest.TestCase):
             test_ok = client.post("/api/indicator/test", headers={"X-Admin-Token": "rahasia"})
             self.assertEqual(test_ok.status_code, 200)
             self.assertEqual(client.get("/api/state").json()["indicator"]["test_seq"], before_test + 1)
+
+    def test_toggle_suara_lewat_api_mematikan_bunyi_status(self):
+        from fastapi.testclient import TestClient
+
+        tmp, svc, virtual = build(SyntheticSource(64, 64), lambda p: ScriptedDetector(p.active))
+        self.addCleanup(tmp.cleanup)
+        app = create_app(svc)
+
+        with TestClient(app) as client:
+            self.assertTrue(client.get("/api/state").json()["sound"])
+            muted = client.post("/api/indicator/sound", json={"enabled": False},
+                                headers={"X-Admin-Token": "rahasia"})
+            self.assertEqual(muted.status_code, 200)
+            virtual.show_status(Status.INCOMPLETE)
+            self.assertEqual(virtual.info()["beep_seq"], 0)          # mute: LED merah, tanpa bunyi
+            self.assertFalse(client.get("/api/state").json()["sound"])
+            virtual.test()
+            self.assertEqual(virtual.info()["test_seq"], 1)          # Uji tetap berbunyi
 
     def test_simulasi_menghasilkan_riwayat_lampu_dan_video(self):
         tmp, svc, virtual = build(SyntheticSource(320, 180),

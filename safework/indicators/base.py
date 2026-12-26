@@ -36,6 +36,9 @@ class Indicator(ABC):
         """Tampilkan status pemeriksaan; None (menunggu/memeriksa) mematikan lampu."""
         self.set_lamp(STATUS_TO_LAMP[status] if status is not None else Lamp.OFF)
 
+    def set_sound(self, enabled: bool) -> None:
+        """Aktifkan/matikan bunyi status (LED tetap menyala). Tombol Uji tetap berbunyi."""
+
     def test(self) -> None:
         """Uji lampu dan buzzer."""
 
@@ -62,6 +65,9 @@ class MultiIndicator(Indicator):
 
     def set_lamp(self, lamp: Lamp) -> None:
         self._each("set_lamp", lamp)
+
+    def set_sound(self, enabled: bool) -> None:
+        self._each("set_sound", enabled)
 
     def test(self) -> None:
         self._each("test")

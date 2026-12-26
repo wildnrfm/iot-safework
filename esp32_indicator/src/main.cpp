@@ -4,9 +4,11 @@
   Tiga LED (merah, kuning, hijau) dan modul buzzer aktif 3-kaki (active-LOW).
   Pola status: GREEN = LED hijau + 1x beep pendek, YELLOW = LED kuning tanpa bunyi,
   RED = LED merah + beep panjang 3 detik, FAULT = LED kuning berkedip tanpa bunyi.
-  Dikendalikan laptop lewat USB Serial, 115200 baud, satu perintah per baris:
+  Perintah MUTE mematikan bunyi status (LED tetap menyala) sampai UNMUTE; tombol Uji (TEST)
+  selalu berbunyi meski dalam keadaan MUTE. Dikendalikan laptop lewat USB Serial, 115200 baud,
+  satu perintah per baris:
 
-      GREEN | YELLOW | RED | OFF | FAULT | TEST | PING
+      GREEN | YELLOW | RED | OFF | FAULT | TEST | PING | MUTE | UNMUTE
 
   Balasan ke laptop: READY (saat boot), OK, PONG, ERR.
 
@@ -41,6 +43,7 @@ enum Mode : uint8_t { MODE_OFF, MODE_GREEN, MODE_YELLOW, MODE_RED, MODE_FAULT };
 
 Mode mode = MODE_OFF;
 bool linkLost = false;
+bool soundEnabled = true;       // MUTE mematikan bunyi status; TEST selalu berbunyi
 unsigned long lastRxMs = 0;
 
 bool buzzerOn = false;
@@ -97,9 +100,9 @@ void applyMode(Mode next) {
   if (next == mode) return;
   mode = next;
   showLeds(mode);
-  if (mode == MODE_GREEN) startBeep(GREEN_BEEP_MS);
-  else if (mode == MODE_RED) startBeep(RED_BEEP_MS);
-  else startBeep(0);  // kuning, OFF, dan FAULT tanpa bunyi
+  if (soundEnabled && mode == MODE_GREEN) startBeep(GREEN_BEEP_MS);
+  else if (soundEnabled && mode == MODE_RED) startBeep(RED_BEEP_MS);
+  else startBeep(0);  // kuning, OFF, FAULT tanpa bunyi; MUTE mematikan bunyi hijau/merah
   if (mode == MODE_FAULT) {  // mulai berkedip segera: fase pertama = menyala
     blinkLit = false;
     lastBlinkMs = millis() - BLINK_MS;
@@ -139,7 +142,9 @@ void handleCommand(const char *cmd) {
   else if (strcmp(cmd, "RED") == 0) applyMode(MODE_RED);
   else if (strcmp(cmd, "OFF") == 0) applyMode(MODE_OFF);
   else if (strcmp(cmd, "FAULT") == 0) applyMode(MODE_FAULT);
-  else if (strcmp(cmd, "TEST") == 0) runTest();
+  else if (strcmp(cmd, "TEST") == 0) runTest();           // TEST selalu berbunyi, meski MUTE
+  else if (strcmp(cmd, "MUTE") == 0) soundEnabled = false;
+  else if (strcmp(cmd, "UNMUTE") == 0) soundEnabled = true;
   else {
     Serial.println("ERR");
     return;

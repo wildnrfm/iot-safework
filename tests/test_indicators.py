@@ -72,6 +72,21 @@ class MappingTests(unittest.TestCase):
         v.test()
         self.assertEqual(v.info()["test_seq"], 1)
 
+    def test_mute_mematikan_bunyi_status_tapi_tetap_mencatat_lampu(self):
+        v = VirtualIndicator()
+        v.set_sound(False)
+        self.assertFalse(v.info()["sound"])
+        v.set_lamp(Lamp.GREEN)
+        v.set_lamp(Lamp.OFF)
+        v.set_lamp(Lamp.RED)
+        self.assertEqual((v.info()["beep_seq"], v.info()["lamp"]), (0, "RED"))  # LED tetap, bunyi tidak
+        v.set_sound(True)
+        v.set_lamp(Lamp.GREEN)
+        self.assertEqual((v.info()["beep_seq"], v.info()["beep_lamp"]), (1, "GREEN"))
+        v.set_sound(False)
+        v.test()                                            # Uji selalu berbunyi meski mute
+        self.assertEqual(v.info()["test_seq"], 1)
+
     def test_kegagalan_satu_indikator_tidak_mengganggu_yang_lain(self):
         class Rusak(Indicator):
             def set_lamp(self, lamp):
@@ -134,6 +149,19 @@ class SerialIndicatorTests(unittest.TestCase):
         ind.close()
         self.assertEqual(self.ports[0].writes[-1], "OFF")
         self.assertTrue(self.ports[0].closed)
+
+    def test_mute_unmute_terkirim_ke_esp32_dan_bertahan_setelah_reconnect(self):
+        ind = self.make()
+        self.assertTrue(wait_for(lambda: ind.connected))
+        ind.set_sound(False)
+        self.assertTrue(wait_for(lambda: "MUTE" in self.ports[0].writes))
+        ind.set_sound(True)
+        self.assertTrue(wait_for(lambda: "UNMUTE" in self.ports[0].writes))
+        ind.set_sound(False)                                # mute lagi, lalu kabel dicabut
+        self.assertTrue(wait_for(lambda: "MUTE" in self.ports[0].writes))
+        self.ports[0].fail_writes = True
+        self.assertTrue(wait_for(lambda: len(self.ports) >= 2))
+        self.assertTrue(wait_for(lambda: "MUTE" in self.ports[1].writes))
 
 
 if __name__ == "__main__":

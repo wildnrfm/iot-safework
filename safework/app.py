@@ -31,6 +31,10 @@ class ActiveIn(BaseModel):
     id: str
 
 
+class SoundIn(BaseModel):
+    enabled: bool
+
+
 def create_app(service: Service) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -99,6 +103,12 @@ def create_app(service: Service) -> FastAPI:
         require_admin(x_admin_token)
         service.test_indicator()
         return {"ok": True}
+
+    @app.post("/api/indicator/sound")
+    def post_indicator_sound(body: SoundIn, x_admin_token: Optional[str] = Header(default=None)):
+        require_admin(x_admin_token)
+        service.set_sound(body.enabled)
+        return {"ok": True, "sound": service.sound_enabled}
 
     @app.get("/stream.mjpg")
     def stream():

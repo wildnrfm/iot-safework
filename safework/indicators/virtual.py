@@ -17,13 +17,18 @@ class VirtualIndicator(Indicator):
         self._beep_seq = 0
         self._beep_lamp = ""
         self._test_seq = 0
+        self._sound = True   # bunyi status aktif; tombol Suara OFF mematikan beep_seq
 
     def set_lamp(self, lamp: Lamp) -> None:
         with self._lock:
-            if lamp != self._lamp and lamp in (Lamp.GREEN, Lamp.RED):
+            if self._sound and lamp != self._lamp and lamp in (Lamp.GREEN, Lamp.RED):
                 self._beep_seq += 1
                 self._beep_lamp = lamp.value
             self._lamp = lamp
+
+    def set_sound(self, enabled: bool) -> None:
+        with self._lock:
+            self._sound = bool(enabled)
 
     def test(self) -> None:
         with self._lock:
@@ -32,4 +37,5 @@ class VirtualIndicator(Indicator):
     def info(self) -> dict:
         with self._lock:
             return {"lamp": self._lamp.value, "beep_seq": self._beep_seq,
-                    "beep_lamp": self._beep_lamp, "test_seq": self._test_seq}
+                    "beep_lamp": self._beep_lamp, "test_seq": self._test_seq,
+                    "sound": self._sound}

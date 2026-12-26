@@ -22,6 +22,7 @@ class Service:
         self.mode = mode
         self.admin_token = admin_token
         self.retention_days = retention_days
+        self.sound_enabled = True
 
     # ------------------------------------------------------------------ siklus hidup
     def start(self) -> None:
@@ -42,6 +43,7 @@ class Service:
     def state(self) -> dict:
         state = self.runner.state()
         state["mode"] = self.mode
+        state["sound"] = self.sound_enabled
         return state
 
     def profiles_payload(self) -> dict:
@@ -82,6 +84,11 @@ class Service:
 
     def test_indicator(self) -> None:
         self.indicator.test()
+
+    def set_sound(self, enabled: bool) -> None:
+        """Atur bunyi status (LED tetap menyala). Tombol Uji selalu berbunyi."""
+        self.sound_enabled = bool(enabled)
+        self.indicator.set_sound(self.sound_enabled)
 
     # ------------------------------------------------------------------ keamanan sederhana
     def is_admin(self, token: Optional[str]) -> bool:

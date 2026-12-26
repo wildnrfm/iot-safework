@@ -1,10 +1,13 @@
 """Indikator fisik: ESP32 lewat USB Serial.
 
 Protokol (ASCII, satu perintah per baris, 115200 baud):
-    laptop -> ESP32 : GREEN | YELLOW | RED | OFF | FAULT | TEST | PING
+    laptop -> ESP32 : GREEN | YELLOW | RED | OFF | FAULT | TEST | PING | MUTE | UNMUTE
     ESP32 -> laptop : READY (saat boot) | OK | PONG | ERR
 PING dikirim berkala sebagai heartbeat. Bila ESP32 tidak menerima apa pun beberapa detik,
 ia masuk mode aman (kuning berkedip) agar lampu hijau lama tidak menyesatkan.
+
+MUTE/UNMUTE mengontrol bunyi status di sisi ESP32 (LED tetap menyala); tombol Uji (TEST)
+selalu berbunyi meski dalam keadaan MUTE.
 """
 from __future__ import annotations
 
@@ -52,6 +55,7 @@ class SerialIndicator(Indicator):
         self._lock = threading.RLock()
         self._ser = None
         self._lamp = Lamp.OFF
+        self._sound_enabled = True
         self._last_ack = float("-inf")
         self._next_open = 0.0
         self._last_error = ""
@@ -70,6 +74,12 @@ class SerialIndicator(Indicator):
         with self._lock:
             if self._ser is not None:
                 self._send("TEST")
+
+    def set_sound(self, enabled: bool) -> None:
+        with self._lock:
+            self._sound_enabled = bool(enabled)
+            if self._ser is not None:
+                self._send("UNMUTE" if enabled else "MUTE")
 
     @property
     def connected(self) -> bool:
@@ -120,6 +130,8 @@ class SerialIndicator(Indicator):
             self._last_error = ""
             self._last_ack = float("-inf")
             self._send(self._lamp.value)   # kirim ulang status terakhir setelah tersambung
+            if not self._sound_enabled:
+                self._send("MUTE")   # pertahankan tombol Suara OFF meski sambungan putus-nyambung
 
     def _send(self, line: str) -> None:
         """Kirim satu perintah. Pemanggil harus memegang self._lock."""

@@ -152,7 +152,8 @@ Peluncur [scripts/jalankan.py](../scripts/jalankan.py) otomatis memilih webcam b
 | 3 | Kecepatan proses (FPS) | Lihat angka `fps` di kanan bawah video | Target ideal **>= 5.0 fps** *(di `1920x1080` CPU terukur ~2,8–2,9 fps; turunkan ke `1280x720` bila ingin lebih cepat)* | `[ ]` |
 | 4 | Urutan lampu fisik | Klik tombol **Uji** di kanan atas *(masukkan token jika diminta)* | LED **Hijau** (`GPIO 27`) -> **Kuning** (`GPIO 26`) -> **Merah** (`GPIO 25`) bergantian | `[ ]` |
 | 5 | Buzzer fisik | Klik tombol **Uji** di kanan atas | Buzzer (`GPIO 14`) berbunyi 1x singkat (250 ms) saat LED merah menyala, lalu diam *(uji singkat; status merah normal berbunyi panjang 3 detik)* | `[ ]` |
-| 6 | Suara di browser | Klik tombol **Suara** (berubah menjadi **Suara ON**), lalu klik **Uji** | Speaker laptop ikut berbunyi bip singkat | `[ ]` |
+| 6 | Suara di browser | Klik tombol **Suara** (berubah menjadi **Suara ON**), lalu klik **Uji** | Speaker laptop ikut berbunyi bip singkat *(Uji selalu berbunyi, meski Suara OFF)* | `[ ]` |
+| 6b | Tombol **Suara OFF** mematikan buzzer fisik | Klik tombol **Suara** hingga berubah jadi **Suara**, lalu minta sistem memeriksa (atau pindahkan lampu ke merah/kuning/hijau) | Buzzer **tidak berbunyi** untuk hasil apa pun; LED tetap menyala. Klik **Uji** → buzzer tetap berbunyi | `[ ]` |
 | 7 | Ganti profil | Ubah dropdown **Profil** | Daftar APD di panel kanan langsung berubah | `[ ]` |
 | 8 | Atur profil | Klik **Atur**, ubah/tambah profil, klik **Simpan & Aktifkan** | Profil tersimpan ke `data/profiles.json` dan langsung aktif | `[ ]` |
 | 9 | Ringkasan & CSV | Selesaikan minimal 1 pemeriksaan, cek panel kanan bawah | Angka **Ringkasan** & **Riwayat** bertambah; **Unduh CSV** mengunduh file | `[ ]` |

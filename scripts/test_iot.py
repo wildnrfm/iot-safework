@@ -59,14 +59,18 @@ def buka_serial(port: str, baudrate: int = 115200):
 
 
 def uji_otomatis(ser) -> int:
-    """Jalankan urutan tes lengkap: PING -> GREEN -> YELLOW -> RED -> OFF -> TEST."""
+    """Jalankan urutan tes lengkap: PING -> GREEN -> YELLOW -> RED -> OFF -> MUTE -> TEST -> UNMUTE."""
     urutan = [
         ("PING", 0.3, "Cek koneksi serial (balasan PONG)"),
         ("GREEN", 1.2, "LED Hijau (GPIO 27) menyala + buzzer beep 1x"),
         ("YELLOW", 1.2, "LED Kuning (GPIO 26) menyala, buzzer diam"),
         ("RED", 3.4, "LED Merah (GPIO 25) menyala + buzzer panjang 3 detik"),
         ("OFF", 0.6, "Semua LED & buzzer mati"),
-        ("TEST", 1.8, "Urutan TEST singkat (hijau -> kuning -> merah + 1x bip)"),
+        ("MUTE", 0.6, "MUTE: bunyi status dimatikan (LED tetap menyala)"),
+        ("GREEN", 1.0, "GREEN saat MUTE: LED hijau menyala, buzzer TIDAK berbunyi"),
+        ("TEST", 1.8, "TEST saat MUTE: urutan uji tetap berbunyi (1x bip)"),
+        ("UNMUTE", 0.6, "UNMUTE: bunyi status aktif kembali"),
+        ("RED", 3.4, "RED setelah UNMUTE: LED merah + buzzer panjang 3 detik"),
     ]
     gagal = 0
     for cmd, jeda, ket in urutan:
@@ -81,7 +85,7 @@ def uji_otomatis(ser) -> int:
 
 def uji_interaktif(ser) -> int:
     """Mode interaktif untuk mengirim perintah manual satu per satu."""
-    print("Ketik perintah: GREEN | YELLOW | RED | FAULT | TEST | PING | OFF  (atau q untuk keluar)")
+    print("Ketik perintah: GREEN | YELLOW | RED | FAULT | TEST | PING | MUTE | UNMUTE | OFF  (atau q untuk keluar)")
     print("Catatan: bila diam > 5 detik tanpa perintah, ESP32 masuk kedip kuning (mode aman).")
     while True:
         try:

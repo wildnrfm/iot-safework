@@ -327,7 +327,7 @@ td.empty { color: var(--dim); font-style: italic; }
     <select id="profile" aria-label="Pilih profil APD"></select>
     <div id="nav-icons" class="nav-icons" title="APD wajib profil aktif"></div>
     <button id="edit-profile" class="btn" type="button">Atur</button>
-    <button id="sound" class="btn" type="button" aria-pressed="false">Suara</button>
+    <button id="sound" class="btn" type="button" aria-pressed="true">Suara ON</button>
     <button id="test"  class="btn" type="button">Uji</button>
   </div>
 </nav>
@@ -458,7 +458,7 @@ const APD_ICONS = {
 const apdIcon = item => APD_ICONS[item] || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/></svg>';
 const LAMP_LABEL = { OFF:'mati', GREEN:'hijau', YELLOW:'kuning', RED:'merah', FAULT:'fault' };
 const app = {
-  sound:false, ctx:null, lastBeep:null, lastLamp:null, lastTest:null, lastItems:[],
+  sound:true, soundSynced:false, ctx:null, lastBeep:null, lastLamp:null, lastTest:null, lastItems:[],
   serverLamp:'OFF', testLamp:null, testTimers:[], pollTimer:null, polling:false, repoll:false,
   profileSig:'', profilesData:null, beepOsc:null, beepGain:null, beepTimer:null
 };
@@ -529,7 +529,7 @@ function runTestAnim() {
   app.testLamp = 'GREEN';
   setLamp('GREEN');
   step('YELLOW', 400);
-  step('RED', 800, () => { if (app.sound) playBeep(0.25); });
+  step('RED', 800, () => playBeep(0.25));   // Uji selalu berbunyi, meski tombol Suara OFF
   step(null, 1450);
 }
 
@@ -601,6 +601,11 @@ function render(s) {
   renderApdList(app.lastItems, s.profile);
 
   const ind = s.indicator||{};
+  if (!app.soundSynced && s.sound !== undefined) {
+    app.sound = !!s.sound;
+    app.soundSynced = true;
+    updateSoundBtn();
+  }
   const prevLamp = app.lastLamp;
   app.serverLamp = ind.lamp || 'OFF';
   app.lastLamp = app.serverLamp;
@@ -767,6 +772,9 @@ async function poll() {
 }
 
 function init() {
+  // Izinkan suara browser: AudioContext hanya bisa dibuat/resume setelah interaksi pengguna.
+  document.addEventListener('pointerdown', () => ensureCtx(), { once: true });
+  document.addEventListener('keydown', () => ensureCtx(), { once: true });
   $('#profile').addEventListener('change', async e => {
     if (!app.lastItems.length) renderApdList([], {id: e.target.value});
     const r = await adminFetch('/api/profiles/active',{method:'POST',body:JSON.stringify({id:e.target.value})});
@@ -820,16 +828,17 @@ function init() {
     closeProfileModal();
   });
   $('#test').addEventListener('click', async () => {
+    ensureCtx();
     const r = await adminFetch('/api/indicator/test',{method:'POST'}).catch(()=>null);
     if (r && r.ok) poll();
   });
   $('#sound').addEventListener('click', () => {
     app.sound = !app.sound;
-    if (app.sound && !app.ctx) app.ctx = new (window.AudioContext||window.webkitAudioContext)();
-    if (app.ctx?.state==='suspended') app.ctx.resume();
+    updateSoundBtn();
+    if (app.sound) ensureCtx();
     if (!app.sound) stopBeep();
-    $('#sound').setAttribute('aria-pressed', String(app.sound));
-    $('#sound').textContent = app.sound ? 'Suara ON' : 'Suara';
+    adminFetch('/api/indicator/sound',{method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({enabled: app.sound})}).catch(()=>{});
   });
   $('#video').addEventListener('error', () =>
     setTimeout(()=>{ $('#video').src='/stream.mjpg?ts='+Date.now(); }, 2000));
@@ -837,6 +846,16 @@ function init() {
   loadHistory().catch(()=>{});
   poll();
   setInterval(()=>{ loadHistory().catch(()=>{}); loadProfiles().catch(()=>{}); }, 3000);
+}
+
+function ensureCtx() {
+  if (!app.ctx) app.ctx = new (window.AudioContext||window.webkitAudioContext)();
+  if (app.ctx.state === 'suspended') app.ctx.resume();
+}
+
+function updateSoundBtn() {
+  $('#sound').setAttribute('aria-pressed', String(app.sound));
+  $('#sound').textContent = app.sound ? 'Suara ON' : 'Suara';
 }
 
 if (!window.__SAFEWORK_TEST__) init();
